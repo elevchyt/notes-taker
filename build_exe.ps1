@@ -28,17 +28,35 @@ Write-Host '[2/3] Installing dependencies + PyInstaller...' -ForegroundColor Cya
 & $venvPy -m pip install --upgrade pip
 & $venvPy -m pip install -r (Join-Path $Dir 'requirements.txt') pyinstaller
 
+# Ensure the React frontend is built (bundled into the exe).
+$dist = Join-Path $Dir 'note_taker\webui\dist'
+if (-not (Test-Path (Join-Path $dist 'index.html'))) {
+    Write-Host '[2b/3] Building frontend (note_taker/webui)...' -ForegroundColor Cyan
+    & (Join-Path $Dir 'build_frontend.ps1')
+}
+
 Write-Host '[3/3] Building NoteTaker.exe (this can take a few minutes)...' -ForegroundColor Cyan
 $ico = Join-Path $Dir 'assets\note-taker.ico'
 & $venvPy -m PyInstaller --noconfirm --clean --onefile --windowed `
     --name NoteTaker `
     --icon $ico `
     --add-data "$ico;assets" `
+    --add-data "$dist;note_taker/webui/dist" `
     --collect-all soundcard `
     --collect-all soxr `
     --collect-all pystray `
     --collect-all PIL `
+    --collect-all uvicorn `
+    --collect-all fastapi `
+    --collect-all starlette `
+    --collect-all pydantic `
+    --collect-all pydantic_core `
+    --collect-all webview `
+    --collect-all clr_loader `
+    --collect-all pythonnet `
+    --collect-submodules webview `
     --collect-submodules note_taker `
+    --hidden-import clr `
     --paths $Dir `
     (Join-Path $Dir 'app.py')
 

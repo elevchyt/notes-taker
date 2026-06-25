@@ -1,0 +1,9 @@
+node_modules
+*.local
+.vite
+*.tsbuildinfo
+node_modules/.tmp
+
+# NOTE: dist/ is intentionally committed (the Python install & exe ship the
+# built UI and require no Node toolchain). It is force-added in git despite the
+# root .gitignore's generic `dist/` rule.

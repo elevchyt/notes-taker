@@ -9,9 +9,10 @@ __pycache__/
 *.egg-info/
 .eggs/
 
-# PyInstaller / build output
-build/
-dist/
+# PyInstaller / build output (anchored to repo root so the committed frontend
+# build at note_taker/webui/dist is NOT swept up by a generic dist/ rule)
+/build/
+/dist/
 *.spec
 
 # Runtime data lives in the install folder but must stay local & private.
@@ -23,6 +24,12 @@ data/models/
 
 # Local, machine-specific config (keep config.example.json tracked)
 config.json
+
+# Frontend: node_modules is huge; the built note_taker/webui/dist IS committed
+# so the Python install and the exe need no Node toolchain.
+note_taker/webui/node_modules/
+note_taker/webui/.vite/
+note_taker/webui/*.tsbuildinfo
 
 # OS / editor noise
 .DS_Store

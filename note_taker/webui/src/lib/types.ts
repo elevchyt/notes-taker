@@ -1,0 +1,145 @@
+// Shared types mirroring the FastAPI backend contract.
+
+export interface HealthResponse {
+  ok: boolean
+  version: string
+}
+
+export interface AppStateData {
+  running: boolean
+  session: string | null
+  sources: string[]
+  elapsed: number
+  busy: string | null
+}
+
+export interface SessionListItem {
+  name: string
+  title: string
+  started_at: string | null
+  chunks: number
+  summarized: boolean
+}
+
+export interface SessionDetail {
+  name: string
+  meta: Record<string, unknown>
+  transcript: string
+  summary: string
+}
+
+export interface AppConfig {
+  language: string
+  whisper_model: string
+  summarizer: {
+    backend: string
+    local_model: string
+  }
+  audio: {
+    capture_mic: boolean
+    capture_system: boolean
+    chunk_seconds: number
+  }
+  storage: {
+    keep_audio: boolean
+  }
+  auto_summarize_on_stop: boolean
+  [key: string]: unknown
+}
+
+export interface SetupStatus {
+  whisper_exe: string | null
+  llama_server_exe: string | null
+  llama_cli_exe: string | null
+  whisper_models: string[]
+  llm_models: string[]
+  ready: boolean
+  llm_ready: boolean
+}
+
+export interface WhisperModelInfo {
+  key: string
+  size_mb: number
+  multilingual: boolean
+  downloaded: boolean
+}
+
+export interface LlmModelInfo {
+  key: string
+  size_mb: number
+  desc: string
+  downloaded: boolean
+}
+
+export interface ModelsResponse {
+  whisper: WhisperModelInfo[]
+  llm: LlmModelInfo[]
+  default_whisper: string
+  default_llm: string
+}
+
+// ---- WebSocket events -----------------------------------------------------
+
+export interface WsStateEvent {
+  type: "state"
+  running: boolean
+  session: string | null
+  sources: string[]
+  elapsed: number
+  busy: string | null
+}
+
+export interface WsTranscriptEvent {
+  type: "transcript"
+  text: string
+  ts: string
+}
+
+export interface WsProgressEvent {
+  type: "progress"
+  task: string // "setup" | "model:<key>"
+  pct: number // 0..100 or -1
+  read: number
+  total: number
+  done?: boolean
+  error?: string | null
+}
+
+export interface WsLogEvent {
+  type: "log"
+  level: string
+  msg: string
+}
+
+export interface WsSetupEvent extends SetupStatus {
+  type: "setup"
+}
+
+export interface WsSessionsChangedEvent {
+  type: "sessions_changed"
+}
+
+export interface WsModelsChangedEvent {
+  type: "models_changed"
+}
+
+export interface WsOpenSessionEvent {
+  type: "open_session"
+  name: string
+}
+
+export type WsEvent =
+  | WsStateEvent
+  | WsTranscriptEvent
+  | WsProgressEvent
+  | WsLogEvent
+  | WsSetupEvent
+  | WsSessionsChangedEvent
+  | WsModelsChangedEvent
+  | WsOpenSessionEvent
+
+export interface LogLine {
+  level: string
+  msg: string
+  ts: number
+}

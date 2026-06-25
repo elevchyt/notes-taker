@@ -1,0 +1,414 @@
+import { useCallback, useEffect, useRef, useState } from "react"
+import { Check, Download, Loader2 } from "lucide-react"
+import { toast } from "sonner"
+
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Separator } from "@/components/ui/separator"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
+import type { AppStore, ProgressState } from "@/hooks/useAppStore"
+import { api } from "@/lib/api"
+import type { AppConfig, ModelsResponse } from "@/lib/types"
+
+const LANGUAGES: { value: string; label: string }[] = [
+  { value: "auto", label: "Auto-detect" },
+  { value: "en", label: "English" },
+  { value: "el", label: "Greek" },
+  { value: "es", label: "Spanish" },
+  { value: "fr", label: "French" },
+  { value: "de", label: "German" },
+  { value: "it", label: "Italian" },
+]
+
+const BACKENDS = ["local", "claude", "opencode", "ollama"]
+
+export function SettingsTab({ store }: { store: AppStore }) {
+  const { modelsVersion, progress } = store
+  const [config, setConfig] = useState<AppConfig | null>(null)
+  const [models, setModels] = useState<ModelsResponse | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingRef = useRef<Record<string, unknown>>({})
+
+  const load = useCallback(async () => {
+    try {
+      const [cfg, mdl] = await Promise.all([api.config(), api.models()])
+      setConfig(cfg)
+      setModels(mdl)
+    } catch (e) {
+      toast.error(`Failed to load settings: ${(e as Error).message}`)
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load, modelsVersion])
+
+  // Debounced save of dotted-key updates.
+  const flush = useCallback(async () => {
+    const updates = pendingRef.current
+    pendingRef.current = {}
+    if (Object.keys(updates).length === 0) return
+    setSaving(true)
+    try {
+      const updated = await api.patchConfig(updates)
+      setConfig(updated)
+    } catch (e) {
+      toast.error(`Save failed: ${(e as Error).message}`)
+    } finally {
+      setSaving(false)
+    }
+  }, [])
+
+  const queueSave = useCallback(
+    (key: string, value: unknown) => {
+      pendingRef.current[key] = value
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+      debounceRef.current = setTimeout(() => void flush(), 400)
+    },
+    [flush],
+  )
+
+  // Optimistically update local config + queue a save.
+  const update = useCallback(
+    (dottedKey: string, value: unknown) => {
+      setConfig((prev) => (prev ? setDeep(prev, dottedKey, value) : prev))
+      queueSave(dottedKey, value)
+    },
+    [queueSave],
+  )
+
+  if (!config || !models) {
+    return (
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      {saving && (
+        <div className="flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
+          <Loader2 className="h-3 w-3 animate-spin" /> Saving…
+        </div>
+      )}
+
+      {/* Transcription */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Transcription</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <Row label="Language" hint="Spoken language for transcription">
+            <Select
+              value={config.language}
+              onValueChange={(v) => update("language", v)}
+            >
+              <SelectTrigger className="w-[200px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {LANGUAGES.map((l) => (
+                  <SelectItem key={l.value} value={l.value}>
+                    {l.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Row>
+
+          <Separator />
+
+          <Row label="Whisper model" hint="Larger = more accurate, slower">
+            <ModelSelect
+              value={config.whisper_model}
+              options={models.whisper.map((m) => ({
+                key: m.key,
+                label: `${m.key} · ${m.size_mb} MB`,
+                downloaded: m.downloaded,
+              }))}
+              onChange={(v) => update("whisper_model", v)}
+              progress={progress[`model:${config.whisper_model}`]}
+              onDownload={() => void downloadModel(config.whisper_model)}
+              downloaded={
+                models.whisper.find((m) => m.key === config.whisper_model)
+                  ?.downloaded ?? false
+              }
+            />
+          </Row>
+        </CardContent>
+      </Card>
+
+      {/* Summarization */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Summarization</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <Row label="Backend" hint="Where notes are generated">
+            <Select
+              value={config.summarizer.backend}
+              onValueChange={(v) => update("summarizer.backend", v)}
+            >
+              <SelectTrigger className="w-[200px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {BACKENDS.map((b) => (
+                  <SelectItem key={b} value={b}>
+                    {b}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Row>
+
+          {config.summarizer.backend === "local" && (
+            <>
+              <Separator />
+              <Row label="Local LLM model" hint="Used for offline summaries">
+                <ModelSelect
+                  value={config.summarizer.local_model}
+                  options={models.llm.map((m) => ({
+                    key: m.key,
+                    label: `${m.key} · ${m.size_mb} MB`,
+                    downloaded: m.downloaded,
+                  }))}
+                  onChange={(v) => update("summarizer.local_model", v)}
+                  progress={progress[`model:${config.summarizer.local_model}`]}
+                  onDownload={() =>
+                    void downloadModel(config.summarizer.local_model)
+                  }
+                  downloaded={
+                    models.llm.find(
+                      (m) => m.key === config.summarizer.local_model,
+                    )?.downloaded ?? false
+                  }
+                />
+              </Row>
+            </>
+          )}
+
+          <Separator />
+          <Row
+            label="Auto-summarize on stop"
+            hint="Generate notes automatically when you stop"
+          >
+            <Switch
+              checked={config.auto_summarize_on_stop}
+              onCheckedChange={(v) => update("auto_summarize_on_stop", v)}
+            />
+          </Row>
+        </CardContent>
+      </Card>
+
+      {/* Audio */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Audio</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <Row label="Capture microphone" hint="Record your own voice">
+            <Switch
+              checked={config.audio.capture_mic}
+              onCheckedChange={(v) => update("audio.capture_mic", v)}
+            />
+          </Row>
+          <Separator />
+          <Row
+            label="Capture system audio"
+            hint="Record other participants (loopback)"
+          >
+            <Switch
+              checked={config.audio.capture_system}
+              onCheckedChange={(v) => update("audio.capture_system", v)}
+            />
+          </Row>
+          <Separator />
+          <Row
+            label="Chunk length"
+            hint="Seconds of audio per transcription chunk (5–120)"
+          >
+            <div className="flex items-center gap-3">
+              <input
+                type="range"
+                min={5}
+                max={120}
+                step={5}
+                value={config.audio.chunk_seconds}
+                onChange={(e) =>
+                  update("audio.chunk_seconds", Number(e.target.value))
+                }
+                className="h-1.5 w-40 cursor-pointer appearance-none rounded-full bg-secondary accent-emerald-500"
+              />
+              <Input
+                type="number"
+                min={5}
+                max={120}
+                value={config.audio.chunk_seconds}
+                onChange={(e) => {
+                  const n = Math.max(
+                    5,
+                    Math.min(120, Number(e.target.value) || 5),
+                  )
+                  update("audio.chunk_seconds", n)
+                }}
+                className="w-20 text-center tabular-nums"
+              />
+            </div>
+          </Row>
+        </CardContent>
+      </Card>
+
+      {/* Storage */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Storage</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Row
+            label="Keep audio files"
+            hint="Retain recorded audio after transcription"
+          >
+            <Switch
+              checked={config.storage.keep_audio}
+              onCheckedChange={(v) => update("storage.keep_audio", v)}
+            />
+          </Row>
+        </CardContent>
+      </Card>
+    </div>
+  )
+
+  async function downloadModel(key: string) {
+    try {
+      const res = await api.downloadModel(key)
+      if (res.ok) {
+        toast.success(`Downloaded ${key}`)
+        await load()
+      } else {
+        toast.error(`Download failed: ${res.error ?? "unknown"}`)
+      }
+    } catch (e) {
+      toast.error(`Download failed: ${(e as Error).message}`)
+    }
+  }
+}
+
+function Row({
+  label,
+  hint,
+  children,
+}: {
+  label: string
+  hint?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <Label className="text-sm">{label}</Label>
+        {hint && (
+          <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
+        )}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  )
+}
+
+function ModelSelect({
+  value,
+  options,
+  onChange,
+  onDownload,
+  downloaded,
+  progress,
+}: {
+  value: string
+  options: { key: string; label: string; downloaded: boolean }[]
+  onChange: (v: string) => void
+  onDownload: () => void
+  downloaded: boolean
+  progress?: ProgressState
+}) {
+  const downloading = progress && !progress.done
+  return (
+    <div className="flex items-center gap-2">
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger className="w-[220px]">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o.key} value={o.key}>
+              <span className="flex items-center gap-2">
+                {o.label}
+                {o.downloaded && (
+                  <Check className="h-3 w-3 text-emerald-400" />
+                )}
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {downloaded ? (
+        <Badge variant="success" className="gap-1">
+          <Check className="h-3 w-3" /> Ready
+        </Badge>
+      ) : (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={onDownload}
+          disabled={!!downloading}
+        >
+          {downloading ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              {progress!.pct >= 0 ? `${progress!.pct}%` : "…"}
+            </>
+          ) : (
+            <>
+              <Download className="h-3.5 w-3.5" /> Download
+            </>
+          )}
+        </Button>
+      )}
+    </div>
+  )
+}
+
+/** Immutable deep set for a dotted key on a plain object tree. */
+function setDeep<T extends Record<string, unknown>>(
+  obj: T,
+  dottedKey: string,
+  value: unknown,
+): T {
+  const keys = dottedKey.split(".")
+  const clone: Record<string, unknown> = { ...obj }
+  let cur = clone
+  for (let i = 0; i < keys.length - 1; i++) {
+    const k = keys[i]
+    const child = cur[k]
+    cur[k] =
+      child && typeof child === "object"
+        ? { ...(child as Record<string, unknown>) }
+        : {}
+    cur = cur[k] as Record<string, unknown>
+  }
+  cur[keys[keys.length - 1]] = value
+  return clone as T
+}

@@ -1,0 +1,139 @@
+@import "@fontsource-variable/inter";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 10% 4%;
+    --foreground: 0 0% 98%;
+
+    --card: 240 8% 7%;
+    --card-foreground: 0 0% 98%;
+
+    --popover: 240 9% 8%;
+    --popover-foreground: 0 0% 98%;
+
+    /* Emerald green accent — matches the white-mic-on-green-gradient icon */
+    --primary: 142 71% 45%;
+    --primary-foreground: 144 80% 6%;
+
+    --secondary: 240 5% 14%;
+    --secondary-foreground: 0 0% 98%;
+
+    --muted: 240 5% 13%;
+    --muted-foreground: 240 5% 65%;
+
+    --accent: 142 60% 16%;
+    --accent-foreground: 142 71% 70%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 240 5% 16%;
+    --input: 240 5% 18%;
+    --ring: 142 71% 45%;
+
+    --radius: 0.85rem;
+  }
+
+  /* This is a dark-only desktop app; keep light tokens identical to dark. */
+  .dark {
+    --background: 240 10% 4%;
+    --foreground: 0 0% 98%;
+    --card: 240 8% 7%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 9% 8%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 142 71% 45%;
+    --primary-foreground: 144 80% 6%;
+    --secondary: 240 5% 14%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 5% 13%;
+    --muted-foreground: 240 5% 65%;
+    --accent: 142 60% 16%;
+    --accent-foreground: 142 71% 70%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 5% 16%;
+    --input: 240 5% 18%;
+    --ring: 142 71% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    background-image:
+      radial-gradient(900px circle at 12% -8%, hsl(142 71% 45% / 0.08), transparent 45%),
+      radial-gradient(700px circle at 100% 0%, hsl(160 71% 45% / 0.06), transparent 40%);
+    background-attachment: fixed;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-border;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-muted-foreground/40;
+  }
+}
+
+/* Markdown rendering for session notes */
+.prose-notes {
+  @apply text-sm leading-relaxed text-foreground/90;
+}
+.prose-notes h1 {
+  @apply mb-3 mt-5 text-xl font-semibold;
+}
+.prose-notes h2 {
+  @apply mb-2 mt-5 text-lg font-semibold;
+}
+.prose-notes h3 {
+  @apply mb-2 mt-4 text-base font-semibold;
+}
+.prose-notes p {
+  @apply mb-3;
+}
+.prose-notes ul {
+  @apply mb-3 ml-5 list-disc space-y-1;
+}
+.prose-notes ol {
+  @apply mb-3 ml-5 list-decimal space-y-1;
+}
+.prose-notes a {
+  @apply text-primary underline underline-offset-2;
+}
+.prose-notes code {
+  @apply rounded bg-muted px-1.5 py-0.5 text-xs;
+}
+.prose-notes pre {
+  @apply mb-3 overflow-x-auto rounded-lg bg-muted p-3 text-xs;
+}
+.prose-notes pre code {
+  @apply bg-transparent p-0;
+}
+.prose-notes blockquote {
+  @apply mb-3 border-l-2 border-primary/50 pl-3 text-muted-foreground;
+}
+.prose-notes strong {
+  @apply font-semibold text-foreground;
+}
+.prose-notes table {
+  @apply mb-3 w-full text-left text-xs;
+}
+.prose-notes th,
+.prose-notes td {
+  @apply border border-border px-2 py-1;
+}
