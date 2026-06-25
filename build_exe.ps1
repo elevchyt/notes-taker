@@ -34,6 +34,7 @@ Write-Host '[3/3] Building NoteTaker.exe (this can take a few minutes)...' -Fore
     --collect-all soundcard `
     --collect-all soxr `
     --collect-all pystray `
+    --collect-all PIL `
     --collect-submodules note_taker `
     --paths $Dir `
     (Join-Path $Dir 'app.py')
