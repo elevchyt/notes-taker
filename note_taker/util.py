@@ -142,8 +142,9 @@ def download_file(url: str, dest: Path, *, desc: Optional[str] = None,
                         progress_cb(read, total)
                     except Exception:
                         pass
-    sys.stderr.write("\n")
-    sys.stderr.flush()
+    if sys.stderr is not None:
+        sys.stderr.write("\n")
+        sys.stderr.flush()
     tmp.replace(dest)
     return dest
 
@@ -159,6 +160,8 @@ def _content_range_total(resp) -> int:
 
 
 def _progress(label: str, read: int, total: int, start: float, read0: int = 0) -> None:
+    if sys.stderr is None:   # windowed exe / pythonw: no console to write to
+        return
     elapsed = max(time.time() - start, 1e-6)
     speed = (read - read0) / elapsed   # session bytes only, so resume speed is right
     if total:

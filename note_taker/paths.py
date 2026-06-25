@@ -52,6 +52,20 @@ STOP_FLAG = RUN_DIR / "stop.flag"
 STATUS_FILE = RUN_DIR / "status.json"
 
 
+def resource_dir() -> Path:
+    """Directory holding bundled, read-only resources (e.g. assets/).
+
+    In a PyInstaller onefile build these are extracted to ``sys._MEIPASS``; from
+    source they live next to the package's parent (the repo root)."""
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        return Path(sys._MEIPASS)
+    return ROOT
+
+
+def asset_path(name: str) -> Path:
+    return resource_dir() / "assets" / name
+
+
 def ensure_dirs() -> None:
     for d in (DATA, BIN, MODELS, SESSIONS, LOG_DIR, WHISPER_BIN_DIR, LLAMA_BIN_DIR,
               WHISPER_MODELS_DIR, LLM_MODELS_DIR, RUN_DIR):

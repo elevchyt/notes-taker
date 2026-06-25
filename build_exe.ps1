@@ -29,8 +29,11 @@ Write-Host '[2/3] Installing dependencies + PyInstaller...' -ForegroundColor Cya
 & $venvPy -m pip install -r (Join-Path $Dir 'requirements.txt') pyinstaller
 
 Write-Host '[3/3] Building NoteTaker.exe (this can take a few minutes)...' -ForegroundColor Cyan
+$ico = Join-Path $Dir 'assets\note-taker.ico'
 & $venvPy -m PyInstaller --noconfirm --clean --onefile --windowed `
     --name NoteTaker `
+    --icon $ico `
+    --add-data "$ico;assets" `
     --collect-all soundcard `
     --collect-all soxr `
     --collect-all pystray `

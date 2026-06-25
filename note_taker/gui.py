@@ -89,10 +89,11 @@ class NoteTakerGUI:
 
         self.root = tk.Tk()
         self.root.title("Note Taker")
-        self.root.geometry("960x680")
-        self.root.minsize(820, 560)
+        self.root.geometry("980x700")
+        self.root.minsize(840, 580)
         self.root.configure(bg=BG)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+        self._set_window_icon()
 
         self._init_style()
         self._build_header()
@@ -109,6 +110,14 @@ class NoteTakerGUI:
         self.root.after(100, self._pump)
         self.root.after(1000, self._tick)
 
+    def _set_window_icon(self):
+        try:
+            ico = paths.asset_path("note-taker.ico")
+            if ico.exists():
+                self.root.iconbitmap(default=str(ico))
+        except Exception as exc:  # non-fatal cosmetic
+            log.debug("could not set window icon: %s", exc)
+
     # ------------------------------------------------------------------ style
     def _init_style(self):
         style = ttk.Style(self.root)
@@ -117,11 +126,18 @@ class NoteTakerGUI:
         except tk.TclError:
             pass
         style.configure(".", background=BG, foreground=FG, fieldbackground=PANEL)
-        style.configure("TNotebook", background=BG, borderwidth=0)
+        style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(6, 6, 6, 0))
+        # Tabs grow and brighten when focused/selected.
         style.configure("TNotebook.Tab", background=PANEL, foreground=MUTED,
-                        padding=(16, 8))
-        style.map("TNotebook.Tab", background=[("selected", BG)],
-                  foreground=[("selected", FG)])
+                        padding=(16, 7), font=("Segoe UI", 10), borderwidth=0)
+        style.map(
+            "TNotebook.Tab",
+            background=[("selected", ACCENT), ("active", "#32343a")],
+            foreground=[("selected", "#ffffff"), ("active", FG)],
+            padding=[("selected", (24, 12))],
+            font=[("selected", ("Segoe UI Semibold", 12))],
+            expand=[("selected", (1, 1, 1, 0))],
+        )
         style.configure("TFrame", background=BG)
         style.configure("Panel.TFrame", background=PANEL)
         style.configure("TLabel", background=BG, foreground=FG)
@@ -166,7 +182,7 @@ class NoteTakerGUI:
 
     def _build_record_tab(self):
         tab = ttk.Frame(self.nb, padding=8)
-        self.nb.add(tab, text="  Record  ")
+        self.nb.add(tab, text="Record")
         ttk.Label(tab, text="Live transcript", style="Muted.TLabel").pack(anchor="w")
         self.transcript = scrolledtext.ScrolledText(
             tab, wrap=tk.WORD, bg=PANEL, fg=FG, insertbackground=FG,
@@ -181,7 +197,7 @@ class NoteTakerGUI:
 
     def _build_sessions_tab(self):
         tab = ttk.Frame(self.nb, padding=8)
-        self.nb.add(tab, text="  Sessions  ")
+        self.nb.add(tab, text="Sessions")
 
         left = ttk.Frame(tab)
         left.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 8))
@@ -230,7 +246,7 @@ class NoteTakerGUI:
 
     def _build_settings_tab(self):
         tab = ttk.Frame(self.nb, padding=16)
-        self.nb.add(tab, text="  Settings  ")
+        self.nb.add(tab, text="Settings")
 
         row = 0
         def add_row(label):
@@ -303,7 +319,7 @@ class NoteTakerGUI:
 
     def _build_setup_tab(self):
         tab = ttk.Frame(self.nb, padding=12)
-        self.nb.add(tab, text="  Setup  ")
+        self.nb.add(tab, text="Setup")
         ttk.Label(tab, text="Dependency status", style="Title.TLabel").pack(anchor="w")
         self.setup_status = ttk.Label(tab, text="", style="Muted.TLabel", justify="left")
         self.setup_status.pack(anchor="w", pady=(4, 8))

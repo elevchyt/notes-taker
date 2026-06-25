@@ -73,6 +73,8 @@ def create_shortcuts(venv_dir: Path) -> None:
         f"  $lnk.TargetPath = '{target}';"
         "  $lnk.Arguments = '-m note_taker gui';"
         f"  $lnk.WorkingDirectory = '{ROOT}';"
+        f"  $ico = '{ROOT / 'assets' / 'note-taker.ico'}';"
+        "  if (Test-Path $ico) { $lnk.IconLocation = $ico };"
         "  $lnk.Description = 'Local AI meeting note taker';"
         "  $lnk.Save();"
         "}"
