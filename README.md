@@ -34,12 +34,30 @@ machine and every transcript and summary is stored inside the install folder.
 
 ## Requirements
 
-- Windows 10/11 (x64). The audio loopback path is built for Windows; the rest is
-  cross-platform.
-- **Python 3.9+** on PATH (`py` launcher recommended).
+- **Windows 10/11 (x64)** — native window via Edge WebView2 (preinstalled), or
+- **Linux (x64)** — Linux Mint / Ubuntu and derivatives; the UI opens in your
+  browser (system audio uses the PulseAudio/PipeWire monitor source).
+- **Python 3.9+** on PATH (only for the source install / building from source).
 - ~3–6 GB of disk for the binaries + default models.
 
-## Install
+## Install (Linux — Mint / Ubuntu)
+
+Download `note-taker-linux.tar.gz` from the
+[releases](https://github.com/elevchyt/note-taker/releases), then:
+
+```bash
+tar -xzf note-taker-linux.tar.gz
+cd note-taker
+bash install.sh
+```
+
+It creates a virtualenv, installs the deps, and adds a "Note Taker" entry to your
+application menu. Launch it from the menu (or `./note-taker`) — it opens in your
+browser. On first launch, open the **Setup** tab and click **"Download
+everything"**. Prebuilt Linux whisper.cpp/llama.cpp binaries are fetched
+automatically (no compiling needed).
+
+## Install (Windows)
 
 From a terminal in this folder:
 
@@ -134,6 +152,18 @@ the exe. Uninstalling removes the app and the downloaded engine/model caches but
 **keeps your transcripts** (`data\sessions`). This is the file to attach to a
 GitHub release.
 
+### Build the Linux package
+
+On any machine with Git Bash / WSL / Linux:
+
+```bash
+bash build_linux_package.sh        # -> dist-linux/note-taker-linux.tar.gz
+```
+
+A source package (Python + the prebuilt React UI). The user extracts it and runs
+`bash install.sh`. PyInstaller can't cross-compile a Linux binary from Windows,
+so Linux ships as this source+installer tarball rather than a single binary.
+
 ## Usage
 
 ### Desktop app (default)
@@ -153,7 +183,8 @@ native Edge WebView2 window (via pywebview). It has:
 - **Sessions** — browse past meetings; view the transcript and the generated
   **notes**, re-summarize with any backend, or open the folder.
 - **Settings** — pick **Language**, **Whisper model**, **Summarizer** backend,
-  **Local LLM**, audio sources, and chunk size; download models in-app.
+  **Local LLM**, audio sources, and chunk size; download models in-app; and a
+  **Start on login** toggle to launch automatically when you sign in.
 - **Setup** — dependency status and a **“⬇ Download everything”** button that
   fetches the engine + models with a live **progress bar** and activity log.
 
