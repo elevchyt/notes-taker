@@ -7,10 +7,12 @@ and writes a clean Markdown summary with a **local LLM** via
 [llama.cpp](https://github.com/ggml-org/llama.cpp). Everything runs on your
 machine and every transcript and summary is stored inside the install folder.
 
-> Runs as a **desktop app**: one window with a big Start/Stop button, a live
-> transcript that streams in as you talk, a session browser, and in-app model &
-> settings management. Click Start to record, Stop to finish; the summary is
-> generated automatically. (A minimal system-tray mode is also included.)
+> Runs as a polished **desktop app** — a **React + shadcn/ui** interface in a
+> native window (Edge WebView2 via pywebview), backed by a local FastAPI server.
+> One window with a big Start/Stop button, a live transcript that streams in as
+> you talk, a session browser, in-app model downloads with **progress bars**, and
+> settings. Click Start to record, Stop to finish; the summary is generated
+> automatically. (A legacy Tkinter UI and a system-tray mode are also included.)
 
 ## Features
 
@@ -27,8 +29,8 @@ machine and every transcript and summary is stored inside the install folder.
   model files; nothing leaves your computer.
 - 🔘 **On/off toggle** — a big button in the desktop app (or a tray icon, or
   `start` / `stop` from the CLI).
-- 🖥️ **Desktop GUI** (Tkinter, no extra dependencies) with live transcript,
-  session browser, and in-app model downloads & settings.
+- 🖥️ **Modern UI** — React + Tailwind + shadcn/ui in a native window, with a
+  live transcript, session browser, settings, and **download progress bars**.
 
 ## Requirements
 
@@ -121,10 +123,11 @@ Launch it by **double-clicking the "Note Taker" Desktop shortcut** (created by
 the installer) or **`Note Taker.vbs`** in this folder. From a terminal:
 
 ```powershell
-note-taker.cmd          # opens the GUI window
+note-taker.cmd          # opens the React desktop app (native window)
 ```
 
-The window has:
+The app is a React + shadcn UI served by a local FastAPI backend and shown in a
+native Edge WebView2 window (via pywebview). It has:
 
 - **Record** — a big **Start/Stop** button, an elapsed timer, and the **live
   transcript** streaming in as each chunk is recognized.
@@ -132,13 +135,15 @@ The window has:
   **notes**, re-summarize with any backend, or open the folder.
 - **Settings** — pick **Language**, **Whisper model**, **Summarizer** backend,
   **Local LLM**, audio sources, and chunk size; download models in-app.
-- **Setup** — see dependency status, install the engine binaries, and watch a
-  live log.
+- **Setup** — dependency status and a **“⬇ Download everything”** button that
+  fetches the engine + models with a live **progress bar** and activity log.
 
 When you press **Stop**, the transcript is finalized and the summary is
 generated automatically, then shown in the Sessions tab.
 
-> Prefer a tray icon instead of a window? Run `note-taker.cmd tray`.
+> Alternatives: `note-taker.cmd serve --browser` runs the same UI in your
+> browser; `note-taker.cmd tray` is a minimal tray icon; `note-taker.cmd gui`
+> is the legacy Tkinter window.
 
 ### Command line
 
