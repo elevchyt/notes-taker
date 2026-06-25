@@ -12,14 +12,20 @@ from pathlib import Path
 
 
 def install_root() -> Path:
-    """The note-taker install directory (the repo / unzip folder).
+    """The note-taker install directory (the repo / unzip / exe folder).
 
-    Overridable with NOTE_TAKER_HOME for advanced setups. By default this is the
-    parent of the ``note_taker`` package directory.
+    Overridable with NOTE_TAKER_HOME for advanced setups. Resolution order:
+      1. NOTE_TAKER_HOME, if set.
+      2. When packaged as a single .exe (PyInstaller sets ``sys.frozen``): the
+         folder that contains NoteTaker.exe, so data/ + config.json sit next to
+         the exe (NOT the temporary extraction dir).
+      3. Otherwise: the parent of the ``note_taker`` package directory.
     """
     env = os.environ.get("NOTE_TAKER_HOME")
     if env:
         return Path(env).expanduser().resolve()
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parent.parent
 
 

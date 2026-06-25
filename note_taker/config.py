@@ -11,7 +11,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     # Spoken language: "en", "el" (Greek), any whisper language code, or "auto".
     "language": "en",
     # Whisper model key (see note_taker/models.py WHISPER_MODELS).
-    "whisper_model": "small.en",
+    "whisper_model": "base.en",
     "summarizer": {
         # local | claude | opencode | ollama
         "backend": "local",

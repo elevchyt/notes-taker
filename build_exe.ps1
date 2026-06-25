@@ -1,0 +1,51 @@
+# Build a single-file NoteTaker.exe with PyInstaller.
+#
+#   powershell -ExecutionPolicy Bypass -File build_exe.ps1
+#
+# Output: dist\NoteTaker.exe  (one file, no Python/venv needed to run it).
+# The whisper.cpp/llama.cpp binaries and the models are NOT bundled (too large);
+# the app downloads them on first run via its Setup tab.
+$ErrorActionPreference = 'Stop'
+
+$Dir = Split-Path -Parent $MyInvocation.MyCommand.Definition
+Set-Location $Dir
+
+# Locate Python.
+$pythonExe = $null; $pre = @()
+if (Get-Command py -ErrorAction SilentlyContinue) { $pythonExe = 'py'; $pre = @('-3') }
+elseif (Get-Command python -ErrorAction SilentlyContinue) { $pythonExe = 'python' }
+else { Write-Error 'Python 3.9+ not found. Install from https://www.python.org/downloads/'; exit 1 }
+
+$buildVenv = Join-Path $Dir '.build-venv'
+$venvPy = Join-Path $buildVenv 'Scripts\python.exe'
+
+if (-not (Test-Path $venvPy)) {
+    Write-Host '[1/3] Creating build virtual environment...' -ForegroundColor Cyan
+    & $pythonExe @pre -m venv $buildVenv
+}
+
+Write-Host '[2/3] Installing dependencies + PyInstaller...' -ForegroundColor Cyan
+& $venvPy -m pip install --upgrade pip
+& $venvPy -m pip install -r (Join-Path $Dir 'requirements.txt') pyinstaller
+
+Write-Host '[3/3] Building NoteTaker.exe (this can take a few minutes)...' -ForegroundColor Cyan
+& $venvPy -m PyInstaller --noconfirm --clean --onefile --windowed `
+    --name NoteTaker `
+    --collect-all soundcard `
+    --collect-all soxr `
+    --collect-all pystray `
+    --collect-submodules note_taker `
+    --paths $Dir `
+    (Join-Path $Dir 'app.py')
+
+if (Test-Path (Join-Path $Dir 'dist\NoteTaker.exe')) {
+    Write-Host ''
+    Write-Host '================================================================' -ForegroundColor Green
+    Write-Host 'Built: dist\NoteTaker.exe' -ForegroundColor Green
+    Write-Host 'Move it wherever you like and double-click it. On first run, open' -ForegroundColor Green
+    Write-Host 'the Setup tab and click "Download everything".' -ForegroundColor Green
+    Write-Host '================================================================' -ForegroundColor Green
+} else {
+    Write-Error 'Build did not produce dist\NoteTaker.exe — see the PyInstaller output above.'
+    exit 1
+}

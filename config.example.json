@@ -1,6 +1,6 @@
 {
   "language": "en",
-  "whisper_model": "small.en",
+  "whisper_model": "base.en",
   "summarizer": {
     "backend": "local",
     "local_model": "qwen2.5-3b-instruct",

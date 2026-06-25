@@ -71,7 +71,9 @@ LLM_MODELS: dict[str, dict] = {
     },
 }
 
-DEFAULT_WHISPER_MODEL = "small.en"
+# base.en is the default: ~142 MB, fast to download, good enough for meetings.
+# Upgrade to small/medium from the GUI Settings tab for higher accuracy.
+DEFAULT_WHISPER_MODEL = "base.en"
 DEFAULT_LLM_MODEL = "qwen2.5-3b-instruct"
 
 
@@ -92,23 +94,24 @@ def llm_model_path(key: str) -> Path:
     return paths.LLM_MODELS_DIR / spec["file"]
 
 
-def download_whisper_model(key: str, *, force: bool = False) -> Path:
+def download_whisper_model(key: str, *, force: bool = False, progress_cb=None) -> Path:
     spec = WHISPER_MODELS.get(key)
     if not spec:
         raise KeyError(f"Unknown whisper model '{key}'.")
     dest = whisper_model_path(key)
     url = f"{WHISPER_HF}/{spec['file']}"
     log.info("Whisper model '%s' (~%s)", key, human_size(spec["size_mb"] * 1024 * 1024))
-    return download_file(url, dest, desc=spec["file"], force=force)
+    return download_file(url, dest, desc=spec["file"], force=force, progress_cb=progress_cb)
 
 
-def download_llm_model(key: str, *, force: bool = False) -> Path:
+def download_llm_model(key: str, *, force: bool = False, progress_cb=None) -> Path:
     spec = LLM_MODELS.get(key)
     if not spec:
         raise KeyError(f"Unknown LLM model '{key}'.")
     dest = llm_model_path(key)
     log.info("LLM model '%s' (~%s)", key, human_size(spec["size_mb"] * 1024 * 1024))
-    return download_file(spec["url"], dest, desc=spec["file"], force=force)
+    return download_file(spec["url"], dest, desc=spec["file"], force=force,
+                         progress_cb=progress_cb)
 
 
 def have_whisper_model(key: str) -> bool:
@@ -162,7 +165,7 @@ def _pick_asset(assets: list[dict], prefer: list[str], require: list[str],
 
 
 def install_whisper_binary(*, repo: str = "ggml-org/whisper.cpp", tag: str = "latest",
-                           force: bool = False) -> Path:
+                           force: bool = False, progress_cb=None) -> Path:
     """Download + extract prebuilt whisper.cpp Windows x64 binaries."""
     existing = paths.whisper_exe()
     if existing and not force:
@@ -185,7 +188,8 @@ def install_whisper_binary(*, repo: str = "ggml-org/whisper.cpp", tag: str = "la
 
     log.info("whisper.cpp %s -> %s", tag_name, asset["name"])
     zip_path = paths.WHISPER_BIN_DIR / asset["name"]
-    download_file(asset["browser_download_url"], zip_path, desc=asset["name"], force=force)
+    download_file(asset["browser_download_url"], zip_path, desc=asset["name"],
+                  force=force, progress_cb=progress_cb)
     extract_zip(zip_path, paths.WHISPER_BIN_DIR)
     exe = paths.whisper_exe()
     if not exe:
@@ -195,7 +199,7 @@ def install_whisper_binary(*, repo: str = "ggml-org/whisper.cpp", tag: str = "la
 
 
 def install_llama_binary(*, repo: str = "ggml-org/llama.cpp", tag: str = "latest",
-                         force: bool = False) -> Path:
+                         force: bool = False, progress_cb=None) -> Path:
     """Download + extract prebuilt llama.cpp Windows x64 (CPU) binaries."""
     existing = paths.llama_server_exe() or paths.llama_cli_exe()
     if existing and not force:
@@ -218,7 +222,8 @@ def install_llama_binary(*, repo: str = "ggml-org/llama.cpp", tag: str = "latest
 
     log.info("llama.cpp %s -> %s", tag_name, asset["name"])
     zip_path = paths.LLAMA_BIN_DIR / asset["name"]
-    download_file(asset["browser_download_url"], zip_path, desc=asset["name"], force=force)
+    download_file(asset["browser_download_url"], zip_path, desc=asset["name"],
+                  force=force, progress_cb=progress_cb)
     extract_zip(zip_path, paths.LLAMA_BIN_DIR)
     exe = paths.llama_server_exe() or paths.llama_cli_exe()
     if not exe:

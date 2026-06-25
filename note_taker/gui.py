@@ -27,7 +27,7 @@ from . import paths, models
 from .config import Config
 from .engine import Engine
 from .storage import list_sessions, Session
-from .util import get_logger
+from .util import get_logger, human_size
 
 log = get_logger("note_taker.gui")
 
@@ -104,6 +104,7 @@ class NoteTakerGUI:
         self._load_settings_into_widgets()
         self._refresh_setup_status()
         self._update_state(False)
+        self._maybe_prompt_setup()
 
         self.root.after(100, self._pump)
         self.root.after(1000, self._tick)
@@ -309,7 +310,11 @@ class NoteTakerGUI:
 
         bar = ttk.Frame(tab)
         bar.pack(fill=tk.X)
-        ttk.Button(bar, text="Install engine binaries",
+        tk.Button(bar, text="⬇  Download everything", command=self._install_everything,
+                  bg=ACCENT, fg="white", relief=tk.FLAT, padx=12, pady=4,
+                  activebackground=ACCENT, activeforeground="white",
+                  cursor="hand2", bd=0).pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Button(bar, text="Binaries only",
                    command=self._install_binaries).pack(side=tk.LEFT)
         ttk.Button(bar, text="Refresh status",
                    command=self._refresh_setup_status).pack(side=tk.LEFT, padx=6)
@@ -418,6 +423,16 @@ class NoteTakerGUI:
         self.transcript.configure(state=tk.DISABLED)
         self.config = Config.load()
         self.engine.config = self.config
+
+        wkey = self.config.get("whisper_model", models.DEFAULT_WHISPER_MODEL)
+        if not models.status()["whisper_exe"] or not models.have_whisper_model(wkey):
+            messagebox.showinfo(
+                "Note Taker",
+                "The transcription engine isn't installed yet.\n\n"
+                "Open the Setup tab and click “⬇ Download everything” "
+                "to fetch the engine and model.")
+            self.nb.select(3)  # Setup tab
+            return
 
         def do_start():
             self.engine.start()
@@ -564,24 +579,71 @@ class NoteTakerGUI:
         self.lbl_llm_state.configure(
             text="downloaded" if models.have_llm_model(lkey) else "not downloaded")
 
+    def _make_progress(self, label: str):
+        """Return a throttled progress callback (safe to call from a worker
+        thread) that updates the status bar with a live percentage."""
+        state = {"last": -1}
+
+        def cb(read: int, total: int):
+            if total:
+                pct = int(read * 100 / total)
+                if pct == state["last"]:
+                    return
+                state["last"] = pct
+                msg = f"{label}: {pct}%  ({human_size(read)} / {human_size(total)})"
+            else:
+                mb = read // (1024 * 1024)
+                if mb == state["last"]:
+                    return
+                state["last"] = mb
+                msg = f"{label}: {human_size(read)}"
+            self.ui_queue.put(lambda m=msg: self._set_status(m))
+
+        return cb
+
     def _download_selected_whisper(self):
         key = self.cmb_whisper.get()
+        cb = self._make_progress(f"Downloading {key}")
         self._run_async(f"Downloading whisper model {key}",
-                        lambda: models.download_whisper_model(key),
+                        lambda: models.download_whisper_model(key, progress_cb=cb),
                         on_done=lambda e, r: self._refresh_model_states())
 
     def _download_selected_llm(self):
         key = self.cmb_llm.get()
+        cb = self._make_progress(f"Downloading {key}")
         self._run_async(f"Downloading LLM {key}",
-                        lambda: models.download_llm_model(key),
+                        lambda: models.download_llm_model(key, progress_cb=cb),
                         on_done=lambda e, r: self._refresh_model_states())
 
     # ------------------------------------------------------------------ setup
-    def _install_binaries(self):
+    def _maybe_prompt_setup(self):
+        st = models.status()
+        if not st["whisper_exe"] or not st["whisper_models"]:
+            self.nb.select(3)  # Setup tab
+            self._set_status("First-time setup: click “⬇ Download everything” to "
+                             "install the engine and models.")
+
+    def _install_everything(self):
+        cfg = Config.load()
+        wkey = cfg.get("whisper_model", models.DEFAULT_WHISPER_MODEL)
+        lkey = cfg.get("summarizer.local_model", models.DEFAULT_LLM_MODEL)
+        cb = self._make_progress("Setup")
+
         def do():
-            models.install_whisper_binary()
+            from . import deps
+            deps.bootstrap(whisper_model=wkey, llm_model=lkey, progress_cb=cb)
+            return True
+
+        self._run_async("Installing engine + models", do,
+                        on_done=lambda e, r: self._refresh_setup_status())
+
+    def _install_binaries(self):
+        cb = self._make_progress("Binaries")
+
+        def do():
+            models.install_whisper_binary(progress_cb=cb)
             try:
-                models.install_llama_binary()
+                models.install_llama_binary(progress_cb=cb)
             except Exception as exc:
                 log.warning("llama.cpp install failed: %s", exc)
             return True

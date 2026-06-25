@@ -51,28 +51,67 @@ or directly with Python:
 py -3 install.py
 ```
 
-This will:
+The install step is intentionally small and fast — it only:
 
-1. create a virtual environment in `.venv/`,
-2. install the Python deps,
-3. download the whisper.cpp and llama.cpp Windows binaries into `data/bin/`,
-4. download the default whisper model (`small.en`) and the local summarization
-   LLM (`qwen2.5-3b-instruct`) into `data/models/`,
-5. write a default `config.json`.
+1. creates a virtual environment in `.venv/`,
+2. installs the Python deps,
+3. creates Desktop / Start Menu shortcuts,
+4. writes data folders + a default `config.json`.
+
+**The engine binaries and models are downloaded from inside the app**, not
+during install. On first launch the app opens on the **Setup** tab — click
+**“⬇ Download everything”** to fetch whisper.cpp + llama.cpp and the default
+model (`base.en`, ~142 MB) + the local summarizer LLM. Downloads are
+**resumable**, so a slow or interrupted transfer continues where it left off,
+and you can watch live progress in the app.
 
 Useful flags:
 
 ```powershell
-py -3 install.py --whisper-model small        # multilingual (Greek-capable)
-py -3 install.py --llm-model qwen2.5-1.5b-instruct   # smaller/faster summarizer
-py -3 install.py --skip-llm                   # no local LLM; use Claude/OpenCode
+py -3 install.py --whisper-model tiny.en    # set the default model to fetch (~75 MB)
+py -3 install.py --whisper-model small      # multilingual default (Greek-capable)
+py -3 install.py --download-models          # also pre-download now (optional)
+py -3 install.py --no-shortcut              # don't create shortcuts
 ```
+
+> `--whisper-model` / `--llm-model` just set which models the app will download;
+> nothing is fetched at install time unless you pass `--download-models`.
+
+> **Model size vs. speed:** `tiny.en` (~75 MB) and `base.en` (~142 MB) download
+> fast and transcribe quickly; `small`/`medium` are more accurate but larger and
+> slower. Change the model any time from the app's **Settings** tab.
 
 Verify the install:
 
 ```powershell
 note-taker.cmd doctor
 ```
+
+### Option B — build a single `.exe` (no Python needed to run)
+
+Prefer one double-clickable file? Build a standalone `NoteTaker.exe`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build_exe.ps1
+```
+
+This produces **`dist\NoteTaker.exe`** — the whole app in one file, with Python
+and all libraries bundled in. Move it anywhere and double-click it; no install,
+no venv, no Python required on the target machine.
+
+On first launch it opens on the **Setup** tab — click **“⬇ Download
+everything”** and it fetches the whisper.cpp + llama.cpp binaries and the models
+into a `data/` folder **next to the exe** (transcripts and summaries are stored
+there too). The binaries and models are downloaded rather than bundled because
+they are hundreds of MB to several GB — far too large to embed in an exe.
+
+Notes:
+- Building the exe itself still needs Python + PyInstaller (installed
+  automatically into a throwaway `.build-venv` by the script).
+- A single-file exe unpacks to a temp dir on each launch, so first start takes a
+  couple of seconds.
+- Put the exe in a **writable** folder (e.g. your user folder or Desktop), not
+  `C:\Program Files`, so it can create its `data/` folder beside itself.
 
 ## Usage
 

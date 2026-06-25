@@ -88,20 +88,23 @@ def create_shortcuts(venv_dir: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Install Note Taker and its dependencies.")
-    parser.add_argument("--whisper-model", default="small.en",
-                        help="Whisper model to download (default: small.en).")
+    parser.add_argument("--whisper-model", default="base.en",
+                        help="Whisper model to download (default: base.en, ~142 MB). "
+                             "Use 'small'/'medium' for higher accuracy, 'tiny.en' for speed.")
     parser.add_argument("--llm-model", default="qwen2.5-3b-instruct",
                         help="Local summarization LLM (default: qwen2.5-3b-instruct).")
     parser.add_argument("--skip-venv", action="store_true",
                         help="Do not create the venv / install pip deps.")
-    parser.add_argument("--skip-binaries", action="store_true",
-                        help="Do not download whisper.cpp / llama.cpp binaries.")
-    parser.add_argument("--skip-llm", action="store_true",
-                        help="Skip the local LLM binary + model.")
-    parser.add_argument("--force", action="store_true",
-                        help="Re-download assets even if already present.")
     parser.add_argument("--no-shortcut", action="store_true",
                         help="Do not create Desktop / Start Menu shortcuts.")
+    parser.add_argument("--download-models", action="store_true",
+                        help="Also download the engine binaries + models now "
+                             "(optional). By default these are downloaded from "
+                             "inside the app's Setup tab on first run.")
+    parser.add_argument("--skip-llm", action="store_true",
+                        help="With --download-models: skip the local LLM binary + model.")
+    parser.add_argument("--force", action="store_true",
+                        help="With --download-models: re-download even if present.")
     args = parser.parse_args()
 
     venv_dir = ROOT / ".venv"
@@ -109,27 +112,32 @@ def main() -> int:
         py = create_venv(venv_dir)
         pip_install(py, ROOT / "requirements.txt")
     else:
-        print("[1-2/5] Skipping venv + pip install.")
+        print("[1-2/4] Skipping venv + pip install.")
 
     if not args.no_shortcut:
         create_shortcuts(venv_dir)
 
-    # The bootstrap (binaries + models + config) is stdlib-only, so we can run it
-    # directly with the current interpreter.
+    # Prepare folders + default config only. The engine binaries and model files
+    # are downloaded from *inside the app* (Setup tab) after installation, so the
+    # install step stays small and fast.
     from note_taker import deps  # noqa: E402
+    print("[3/4] Preparing data folders and default config...")
+    deps.prepare(whisper_model=args.whisper_model, llm_model=args.llm_model)
 
-    print("[3-5/5] Downloading binaries, models, and writing config...")
-    deps.bootstrap(
-        whisper_model=args.whisper_model,
-        llm_model=args.llm_model,
-        skip_binaries=args.skip_binaries,
-        skip_llm=args.skip_llm,
-        force=args.force,
-    )
+    if args.download_models:
+        print("[4/4] Pre-downloading engine binaries + models (--download-models)...")
+        deps.bootstrap(whisper_model=args.whisper_model, llm_model=args.llm_model,
+                       skip_llm=args.skip_llm, force=args.force, write_config=False)
+    else:
+        print("[4/4] Skipping downloads - you'll grab them inside the app.")
 
     print("\n" + "=" * 64)
     print("Note Taker is installed.")
     print("=" * 64)
+    if not args.download_models:
+        print("On first launch, open the SETUP tab and click")
+        print('  "Download everything"  to fetch the engine + models.')
+        print("-" * 64)
     if os.name == "nt":
         print("Launch the app (GUI):")
         print("    - Double-click the 'Note Taker' Desktop shortcut, or")

@@ -3,12 +3,16 @@
 # Python virtual environment
 .venv/
 venv/
+.build-venv/
 __pycache__/
 *.py[cod]
 *.egg-info/
 .eggs/
+
+# PyInstaller / build output
 build/
 dist/
+*.spec
 
 # Runtime data lives in the install folder but must stay local & private.
 # Transcripts and summaries can contain sensitive meeting content.

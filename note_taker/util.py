@@ -24,13 +24,18 @@ _LOG_CONFIGURED = False
 def get_logger(name: str = "note_taker") -> logging.Logger:
     global _LOG_CONFIGURED
     if not _LOG_CONFIGURED:
-        handler = logging.StreamHandler(sys.stderr)
-        handler.setFormatter(
-            logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s",
-                              datefmt="%H:%M:%S")
-        )
         root = logging.getLogger("note_taker")
-        root.addHandler(handler)
+        # In a windowed exe / pythonw launch there is no console: sys.stderr is
+        # None. Only attach a stream handler when we actually have a stream,
+        # otherwise use a NullHandler so the GUI's own log handler is the sink.
+        if sys.stderr is not None:
+            handler = logging.StreamHandler(sys.stderr)
+            handler.setFormatter(
+                logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+                                  datefmt="%H:%M:%S"))
+            root.addHandler(handler)
+        else:
+            root.addHandler(logging.NullHandler())
         level = os.environ.get("NOTE_TAKER_LOG", "INFO").upper()
         root.setLevel(getattr(logging, level, logging.INFO))
         _LOG_CONFIGURED = True
@@ -68,11 +73,17 @@ def http_json(url: str, headers: Optional[dict] = None, timeout: int = 30) -> di
 
 
 def download_file(url: str, dest: Path, *, desc: Optional[str] = None,
-                  force: bool = False, headers: Optional[dict] = None) -> Path:
-    """Stream a download to ``dest`` with a simple progress bar on stderr.
+                  force: bool = False, headers: Optional[dict] = None,
+                  progress_cb=None) -> Path:
+    """Stream a download to ``dest`` with progress on stderr.
 
     Skips the download when the destination already exists (unless ``force``).
-    Downloads to a ``.part`` file first, then atomically renames.
+    Downloads to a ``.part`` file first, then atomically renames. If a partial
+    ``.part`` exists, the download is **resumed** via an HTTP Range request so a
+    slow/interrupted transfer is not restarted from scratch.
+
+    ``progress_cb(read_bytes, total_bytes)`` is called as data arrives (used by
+    the GUI to show live progress).
     """
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -81,34 +92,75 @@ def download_file(url: str, dest: Path, *, desc: Optional[str] = None,
         return dest
 
     label = desc or dest.name
-    hdrs = dict(_DEFAULT_HEADERS)
+    base_headers = dict(_DEFAULT_HEADERS)
     if headers:
-        hdrs.update(headers)
+        base_headers.update(headers)
     tmp = dest.with_suffix(dest.suffix + ".part")
-    req = urllib.request.Request(url, headers=hdrs)
+
+    if force and tmp.exists():
+        tmp.unlink()
+    resume_from = tmp.stat().st_size if tmp.exists() else 0
+
+    attempt_headers = dict(base_headers)
+    if resume_from:
+        attempt_headers["Range"] = f"bytes={resume_from}-"
+
+    try:
+        resp = urllib.request.urlopen(
+            urllib.request.Request(url, headers=attempt_headers), timeout=60)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 416 and resume_from:  # part >= remote size: restart clean
+            tmp.unlink(missing_ok=True)
+            resume_from = 0
+            resp = urllib.request.urlopen(
+                urllib.request.Request(url, headers=base_headers), timeout=60)
+        else:
+            raise
 
     start = time.time()
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        total = int(resp.headers.get("Content-Length") or 0)
-        read = 0
+    with resp:
+        status = getattr(resp, "status", 200) or 200
+        if resume_from and status == 206:           # server honored the range
+            mode, read = "ab", resume_from
+            total = _content_range_total(resp) or (
+                resume_from + int(resp.headers.get("Content-Length") or 0))
+            log.info("Resuming %s from %s", label, human_size(resume_from))
+        else:                                        # fresh (or range ignored)
+            mode, read, resume_from = "wb", 0, 0
+            total = int(resp.headers.get("Content-Length") or 0)
         block = 1024 * 256
-        with open(tmp, "wb") as f:
+        with open(tmp, mode) as f:
             while True:
                 chunk = resp.read(block)
                 if not chunk:
                     break
                 f.write(chunk)
                 read += len(chunk)
-                _progress(label, read, total, start)
+                _progress(label, read, total, start, resume_from)
+                if progress_cb:
+                    try:
+                        progress_cb(read, total)
+                    except Exception:
+                        pass
     sys.stderr.write("\n")
     sys.stderr.flush()
     tmp.replace(dest)
     return dest
 
 
-def _progress(label: str, read: int, total: int, start: float) -> None:
+def _content_range_total(resp) -> int:
+    cr = resp.headers.get("Content-Range")  # e.g. "bytes 200-1023/1024"
+    if cr and "/" in cr:
+        try:
+            return int(cr.rsplit("/", 1)[-1])
+        except ValueError:
+            return 0
+    return 0
+
+
+def _progress(label: str, read: int, total: int, start: float, read0: int = 0) -> None:
     elapsed = max(time.time() - start, 1e-6)
-    speed = read / elapsed
+    speed = (read - read0) / elapsed   # session bytes only, so resume speed is right
     if total:
         pct = read / total * 100
         bar_len = 28
