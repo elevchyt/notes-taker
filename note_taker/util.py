@@ -9,8 +9,10 @@ import json
 import logging
 import os
 import shutil
+import stat
 import subprocess
 import sys
+import tarfile
 import time
 import urllib.request
 import urllib.error
@@ -185,6 +187,43 @@ def extract_zip(zip_path: Path, dest_dir: Path) -> Path:
     return dest_dir
 
 
+def extract_tar(tar_path: Path, dest_dir: Path) -> Path:
+    dest_dir = Path(dest_dir)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(tar_path) as tf:
+        tf.extractall(dest_dir)
+    return dest_dir
+
+
+def extract_archive(path: Path, dest_dir: Path) -> Path:
+    """Extract a .zip or .tar(.gz/.xz/.bz2) archive."""
+    if str(path).lower().endswith(".zip"):
+        return extract_zip(path, dest_dir)
+    return extract_tar(path, dest_dir)
+
+
+def make_executable(path: Path) -> None:
+    """chmod +x on POSIX (no-op on Windows)."""
+    if os.name == "nt":
+        return
+    try:
+        mode = os.stat(path).st_mode
+        os.chmod(path, mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    except OSError:
+        pass
+
+
+def lib_env(binary: Path) -> dict:
+    """Environment for running a downloaded native binary, ensuring it can find
+    its sibling shared libraries (LD_LIBRARY_PATH on Linux / nothing on Windows)."""
+    env = dict(os.environ)
+    if os.name != "nt":
+        lib_dir = str(Path(binary).resolve().parent)
+        existing = env.get("LD_LIBRARY_PATH", "")
+        env["LD_LIBRARY_PATH"] = lib_dir + (os.pathsep + existing if existing else "")
+    return env
+
+
 def find_file(root: Path, names: Iterable[str]) -> Optional[Path]:
     """Find the first file matching any of ``names`` (case-insensitive) under root."""
     wanted = {n.lower() for n in names}
@@ -199,7 +238,8 @@ def which(cmd: str) -> Optional[str]:
 
 
 def run(cmd, *, capture: bool = True, text: bool = True, input_text: Optional[str] = None,
-        timeout: Optional[int] = None, check: bool = False, cwd: Optional[Path] = None):
+        timeout: Optional[int] = None, check: bool = False, cwd: Optional[Path] = None,
+        env: Optional[dict] = None):
     """Thin subprocess.run wrapper with sane defaults and quiet logging."""
     log.debug("run: %s", " ".join(str(c) for c in cmd))
     return subprocess.run(
@@ -210,4 +250,5 @@ def run(cmd, *, capture: bool = True, text: bool = True, input_text: Optional[st
         timeout=timeout,
         check=check,
         cwd=str(cwd) if cwd else None,
+        env=env,
     )

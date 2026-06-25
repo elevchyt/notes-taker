@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import paths, models
-from .util import get_logger, run, which
+from .util import get_logger, run, which, lib_env
 
 log = get_logger("note_taker.summarize")
 
@@ -107,7 +107,8 @@ class _LlamaServer:
         self._log = open(paths.LOG_DIR / "llama-server.log", "a", encoding="utf-8")
         log.info("Starting llama-server on port %d (loading model, may take a while)...",
                  self.port)
-        self.proc = subprocess.Popen(cmd, stdout=self._log, stderr=subprocess.STDOUT)
+        self.proc = subprocess.Popen(cmd, stdout=self._log, stderr=subprocess.STDOUT,
+                                     env=lib_env(self.exe))
         self._wait_ready()
         return self
 

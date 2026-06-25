@@ -80,7 +80,7 @@ class AppState:
             "running": running,
             "session": sess.dir.name if (running and sess) else None,
             "sources": getattr(self.engine._capture, "active_sources", []) if running else [],
-            "elapsed": int(time.time() - self.start_epoch) if running else 0,
+            "elapsed": int(time.time() - self.start_epoch) if (running and self.start_epoch) else 0,
             "busy": self.busy,
         }
 
@@ -163,11 +163,15 @@ async def start_recording(body: dict | None = None):
     state.config = Config.load()
     state.engine.config = state.config
     title = (body or {}).get("title")
+    # Set the clock BEFORE starting: engine.start() fires the first on_state
+    # event synchronously, and state_event() reads start_epoch. If it were still
+    # 0 the elapsed time would be computed as (now - 0) = the full Unix epoch.
+    state.start_epoch = time.time()
     try:
         await asyncio.to_thread(state.engine.start, title)
     except Exception as exc:
+        state.start_epoch = 0.0
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=500)
-    state.start_epoch = time.time()
     return {"ok": True, "session": state.engine.session.dir.name}
 
 
@@ -182,6 +186,7 @@ async def stop_recording():
         return state.engine.stop()
 
     session = await asyncio.to_thread(do_stop)
+    state.start_epoch = 0.0
     state.busy = None
     state.hub.emit(state.state_event())
     state.hub.emit({"type": "sessions_changed"})
@@ -256,6 +261,13 @@ async def patch_config(updates: dict):
         cfg.set(k, coerce(v) if isinstance(v, str) else v)
     cfg.save()
     state.config = cfg
+    # Apply the OS-level start-on-login hook when that setting changes.
+    if updates and "start_on_login" in updates:
+        try:
+            from . import autostart
+            autostart.set_enabled(bool(cfg.get("start_on_login")))
+        except Exception as exc:
+            log.error("Could not update start-on-login: %s", exc)
     return cfg.data
 
 

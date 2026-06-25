@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import paths, models
-from .util import get_logger, run
+from .util import get_logger, run, lib_env
 
 log = get_logger("note_taker.transcribe")
 
@@ -71,7 +71,7 @@ class WhisperTranscriber:
             if self.translate:
                 cmd += ["-tr"]
 
-            proc = run(cmd, capture=True, text=True, timeout=3600)
+            proc = run(cmd, capture=True, text=True, timeout=3600, env=lib_env(self.exe))
             if proc.returncode != 0:
                 raise TranscriptionError(
                     f"whisper.cpp failed (code {proc.returncode}): "

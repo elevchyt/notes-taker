@@ -62,6 +62,34 @@ def serve(port: int | None = None, open_browser: bool = False) -> None:
     server.run()
 
 
+def _try_native_window(url: str, server) -> bool:
+    """Open a native pywebview window. Returns False if no backend is available
+    (e.g. Linux without GTK/WebKit), so the caller can fall back to a browser."""
+    try:
+        import webview
+    except Exception as exc:
+        log.warning("Native window backend unavailable (%s).", exc)
+        return False
+    try:
+        icon = paths.asset_path("note-taker.ico")
+        webview.create_window(
+            "Note Taker", url, width=1060, height=780, min_size=(900, 640),
+            background_color="#0b0b0d",
+        )
+        if icon.exists():
+            try:
+                webview.start(icon=str(icon))   # icon kwarg: Windows EdgeChromium
+            except TypeError:
+                webview.start()
+        else:
+            webview.start()
+        server.should_exit = True
+        return True
+    except Exception as exc:
+        log.warning("Could not open a native window (%s); using the browser.", exc)
+        return False
+
+
 def run_desktop(port: int | None = None) -> None:
     port = port or _free_port()
     server = _make_server(port)
@@ -72,32 +100,15 @@ def run_desktop(port: int | None = None) -> None:
     if not _wait_health(port):
         log.error("Backend did not start in time")
 
-    try:
-        import webview
-    except Exception as exc:
-        log.warning("pywebview unavailable (%s); opening in browser instead.", exc)
-        webbrowser.open(url)
-        try:
-            thread.join()
-        except KeyboardInterrupt:
-            pass
+    if _try_native_window(url, server):
         return
 
-    icon = paths.asset_path("note-taker.ico")
-    webview.create_window(
-        "Note Taker", url, width=1060, height=780, min_size=(900, 640),
-        background_color="#0b0b0d",
-    )
-    kwargs = {}
-    if icon.exists():
-        # Supported on the Windows EdgeChromium backend.
-        kwargs["icon"] = str(icon)
+    log.info("Opening Note Taker in your browser: %s", url)
+    webbrowser.open(url)
     try:
-        webview.start(**kwargs)
-    except TypeError:
-        webview.start()
-    finally:
-        server.should_exit = True
+        thread.join()
+    except KeyboardInterrupt:
+        pass
 
 
 def main() -> None:

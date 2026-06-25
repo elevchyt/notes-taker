@@ -17,8 +17,8 @@ from pathlib import Path
 from typing import Optional
 
 from . import paths
-from .util import (download_file, extract_zip, find_file, http_json, human_size,
-                   get_logger)
+from .util import (download_file, extract_archive, find_file, http_json,
+                   human_size, make_executable, get_logger)
 
 log = get_logger("note_taker.models")
 
@@ -166,68 +166,78 @@ def _pick_asset(assets: list[dict], prefer: list[str], require: list[str],
 
 def install_whisper_binary(*, repo: str = "ggml-org/whisper.cpp", tag: str = "latest",
                            force: bool = False, progress_cb=None) -> Path:
-    """Download + extract prebuilt whisper.cpp Windows x64 binaries."""
+    """Download + extract prebuilt whisper.cpp binaries (Windows zip / Linux tar)."""
     existing = paths.whisper_exe()
     if existing and not force:
         log.info("whisper.cpp already installed: %s", existing)
         return existing
 
     tag_name, assets = _release_assets(repo, tag)
-    asset = _pick_asset(
-        assets,
-        prefer=[r"bin-x64", r"x64"],
-        require=[r"\.zip$", r"(win|x64)"],
-        avoid=[r"cuda", r"hip", r"vulkan", r"arm64", r"sycl"],
-    )
+    if os.name == "nt":
+        asset = _pick_asset(assets, prefer=[r"bin-x64", r"x64"],
+                            require=[r"\.zip$", r"(win|x64)"],
+                            avoid=[r"cuda", r"hip", r"vulkan", r"arm64", r"sycl"])
+    else:
+        asset = _pick_asset(assets, prefer=[r"x64"],
+                            require=[r"\.tar", r"(ubuntu|linux)", r"x64"],
+                            avoid=[r"arm64", r"cuda", r"cublas", r"vulkan", r"sycl"])
     if not asset:
         raise RuntimeError(
-            "Could not find a prebuilt Windows whisper.cpp asset in release "
-            f"'{tag_name}' of {repo}. Download one manually and unzip it into "
+            f"Could not find a prebuilt whisper.cpp asset for this OS in release "
+            f"'{tag_name}' of {repo}. Unpack one manually into "
             f"{paths.WHISPER_BIN_DIR}. Available assets: "
             + ", ".join(a.get("name", "?") for a in assets))
 
     log.info("whisper.cpp %s -> %s", tag_name, asset["name"])
-    zip_path = paths.WHISPER_BIN_DIR / asset["name"]
-    download_file(asset["browser_download_url"], zip_path, desc=asset["name"],
+    arc = paths.WHISPER_BIN_DIR / asset["name"]
+    download_file(asset["browser_download_url"], arc, desc=asset["name"],
                   force=force, progress_cb=progress_cb)
-    extract_zip(zip_path, paths.WHISPER_BIN_DIR)
+    extract_archive(arc, paths.WHISPER_BIN_DIR)
     exe = paths.whisper_exe()
     if not exe:
-        raise RuntimeError(f"Extracted {asset['name']} but found no whisper-cli/main exe.")
+        raise RuntimeError(f"Extracted {asset['name']} but found no whisper-cli/main binary.")
+    make_executable(exe)
     log.info("whisper.cpp ready: %s", exe)
     return exe
 
 
 def install_llama_binary(*, repo: str = "ggml-org/llama.cpp", tag: str = "latest",
                          force: bool = False, progress_cb=None) -> Path:
-    """Download + extract prebuilt llama.cpp Windows x64 (CPU) binaries."""
+    """Download + extract prebuilt llama.cpp CPU binaries (Windows zip / Linux tar)."""
     existing = paths.llama_server_exe() or paths.llama_cli_exe()
     if existing and not force:
         log.info("llama.cpp already installed: %s", existing)
         return existing
 
     tag_name, assets = _release_assets(repo, tag)
-    asset = _pick_asset(
-        assets,
-        prefer=[r"cpu", r"avx2", r"x64"],
-        require=[r"\.zip$", r"win", r"x64"],
-        avoid=[r"cuda", r"hip", r"vulkan", r"sycl", r"arm64", r"cudart"],
-    )
+    if os.name == "nt":
+        asset = _pick_asset(assets, prefer=[r"cpu", r"avx2", r"x64"],
+                            require=[r"\.zip$", r"win", r"x64"],
+                            avoid=[r"cuda", r"hip", r"vulkan", r"sycl", r"arm64", r"cudart"])
+    else:
+        asset = _pick_asset(assets, prefer=[r"x64"],
+                            require=[r"\.tar", r"ubuntu", r"x64"],
+                            avoid=[r"cuda", r"cudart", r"rocm", r"hip", r"vulkan",
+                                   r"sycl", r"openvino", r"s390x", r"arm64", r"android"])
     if not asset:
         raise RuntimeError(
-            "Could not find a prebuilt Windows llama.cpp asset in release "
-            f"'{tag_name}' of {repo}. Download a win CPU x64 zip manually and "
-            f"unzip it into {paths.LLAMA_BIN_DIR}. Available assets: "
+            f"Could not find a prebuilt llama.cpp CPU asset for this OS in release "
+            f"'{tag_name}' of {repo}. Unpack one manually into "
+            f"{paths.LLAMA_BIN_DIR}. Available assets: "
             + ", ".join(a.get("name", "?") for a in assets))
 
     log.info("llama.cpp %s -> %s", tag_name, asset["name"])
-    zip_path = paths.LLAMA_BIN_DIR / asset["name"]
-    download_file(asset["browser_download_url"], zip_path, desc=asset["name"],
+    arc = paths.LLAMA_BIN_DIR / asset["name"]
+    download_file(asset["browser_download_url"], arc, desc=asset["name"],
                   force=force, progress_cb=progress_cb)
-    extract_zip(zip_path, paths.LLAMA_BIN_DIR)
+    extract_archive(arc, paths.LLAMA_BIN_DIR)
     exe = paths.llama_server_exe() or paths.llama_cli_exe()
     if not exe:
-        raise RuntimeError(f"Extracted {asset['name']} but found no llama-server/llama-cli exe.")
+        raise RuntimeError(f"Extracted {asset['name']} but found no llama-server/llama-cli binary.")
+    make_executable(exe)
+    # Sibling binaries (llama-cli, etc.) and .so files also need +x.
+    for sib in exe.parent.glob("llama-*"):
+        make_executable(sib)
     log.info("llama.cpp ready: %s", exe)
     return exe
 

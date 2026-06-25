@@ -43,6 +43,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     },
     # Summarize automatically when a recording session stops.
     "auto_summarize_on_stop": True,
+    # Launch Note Taker automatically when you log in.
+    "start_on_login": False,
 }
 
 

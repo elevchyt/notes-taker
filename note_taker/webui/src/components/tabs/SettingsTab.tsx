@@ -289,6 +289,24 @@ export function SettingsTab({ store }: { store: AppStore }) {
           </Row>
         </CardContent>
       </Card>
+
+      {/* General */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">General</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Row
+            label="Start on login"
+            hint="Launch Note Taker automatically when you log in"
+          >
+            <Switch
+              checked={config.start_on_login}
+              onCheckedChange={(v) => update("start_on_login", v)}
+            />
+          </Row>
+        </CardContent>
+      </Card>
     </div>
   )
 

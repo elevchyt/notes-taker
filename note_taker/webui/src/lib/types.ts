@@ -44,6 +44,7 @@ export interface AppConfig {
     keep_audio: boolean
   }
   auto_summarize_on_stop: boolean
+  start_on_login: boolean
   [key: string]: unknown
 }
 
