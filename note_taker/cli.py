@@ -1,7 +1,8 @@
 """Command-line interface.
 
-  note-taker                 # launch the system-tray controller (default)
-  note-taker tray            # same as above
+  note-taker                 # launch the desktop GUI (default)
+  note-taker gui             # same as above
+  note-taker tray            # minimal system-tray controller (alternative)
   note-taker start [--title] # headless recording until `stop`/Ctrl+C
   note-taker stop            # stop a running headless recording
   note-taker status          # show whether a recording is active
@@ -25,6 +26,12 @@ from .config import Config, coerce
 from .util import get_logger
 
 log = get_logger("note_taker.cli")
+
+
+def _cmd_gui(args) -> int:
+    from .gui import main as gui_main
+    gui_main(Config.load())
+    return 0
 
 
 def _cmd_tray(args) -> int:
@@ -250,7 +257,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"note-taker {__version__}")
     sub = p.add_subparsers(dest="command")
 
-    sub.add_parser("tray", help="Launch the system-tray controller (default).")
+    sub.add_parser("gui", help="Launch the desktop GUI (default).")
+    sub.add_parser("tray", help="Launch the minimal system-tray controller.")
 
     sp = sub.add_parser("start", help="Start a headless recording.")
     sp.add_argument("--title", help="Optional session title.")
@@ -306,6 +314,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 _DISPATCH = {
+    "gui": _cmd_gui,
     "tray": _cmd_tray,
     "start": _cmd_start,
     "stop": _cmd_stop,
@@ -324,7 +333,7 @@ _DISPATCH = {
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    command = args.command or "tray"
+    command = args.command or "gui"
     handler = _DISPATCH.get(command)
     if not handler:
         parser.print_help()

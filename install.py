@@ -56,6 +56,36 @@ def pip_install(py: Path, req: Path) -> None:
     subprocess.check_call([str(py), "-m", "pip", "install", "-r", str(req)])
 
 
+def create_shortcuts(venv_dir: Path) -> None:
+    """Create Desktop + Start Menu shortcuts that launch the GUI (Windows only)."""
+    if os.name != "nt":
+        return
+    pythonw = venv_dir / "Scripts" / "pythonw.exe"
+    target = pythonw if pythonw.exists() else _venv_python(venv_dir)
+    ps = (
+        "$ErrorActionPreference='Stop';"
+        "$w = New-Object -ComObject WScript.Shell;"
+        "$targets = @([Environment]::GetFolderPath('Desktop'),"
+        " (Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs'));"
+        "foreach ($d in $targets) {"
+        "  if (-not (Test-Path $d)) { continue }"
+        "  $lnk = $w.CreateShortcut((Join-Path $d 'Note Taker.lnk'));"
+        f"  $lnk.TargetPath = '{target}';"
+        "  $lnk.Arguments = '-m note_taker gui';"
+        f"  $lnk.WorkingDirectory = '{ROOT}';"
+        "  $lnk.Description = 'Local AI meeting note taker';"
+        "  $lnk.Save();"
+        "}"
+    )
+    try:
+        subprocess.check_call(["powershell", "-NoProfile", "-NonInteractive",
+                               "-Command", ps])
+        print("[+] Created Desktop and Start Menu shortcuts: 'Note Taker'.")
+    except Exception as exc:
+        print(f"[!] Could not create shortcuts ({exc}). You can still launch via "
+              "'Note Taker.vbs' in this folder.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Install Note Taker and its dependencies.")
     parser.add_argument("--whisper-model", default="small.en",
@@ -70,6 +100,8 @@ def main() -> int:
                         help="Skip the local LLM binary + model.")
     parser.add_argument("--force", action="store_true",
                         help="Re-download assets even if already present.")
+    parser.add_argument("--no-shortcut", action="store_true",
+                        help="Do not create Desktop / Start Menu shortcuts.")
     args = parser.parse_args()
 
     venv_dir = ROOT / ".venv"
@@ -78,6 +110,9 @@ def main() -> int:
         pip_install(py, ROOT / "requirements.txt")
     else:
         print("[1-2/5] Skipping venv + pip install.")
+
+    if not args.no_shortcut:
+        create_shortcuts(venv_dir)
 
     # The bootstrap (binaries + models + config) is stdlib-only, so we can run it
     # directly with the current interpreter.
@@ -95,16 +130,16 @@ def main() -> int:
     print("\n" + "=" * 64)
     print("Note Taker is installed.")
     print("=" * 64)
-    launcher = "note-taker.cmd" if os.name == "nt" else "./note-taker"
-    print("Start the tray app:")
     if os.name == "nt":
-        print("    note-taker.cmd            (double-click or run in a terminal)")
+        print("Launch the app (GUI):")
+        print("    - Double-click the 'Note Taker' Desktop shortcut, or")
+        print("    - Double-click 'Note Taker.vbs' in this folder.")
+        print("Or from a terminal:")
+        print("    note-taker.cmd            (GUI)")
+        print("    note-taker.cmd doctor     (status check)")
     else:
+        print("Launch the GUI:")
         print(f"    {_venv_python(venv_dir)} -m note_taker")
-    print("Check everything:")
-    print(f"    {launcher} doctor")
-    print("Record headlessly:")
-    print(f"    {launcher} start   /   {launcher} stop")
     return 0
 
 

@@ -7,9 +7,10 @@ and writes a clean Markdown summary with a **local LLM** via
 [llama.cpp](https://github.com/ggml-org/llama.cpp). Everything runs on your
 machine and every transcript and summary is stored inside the install folder.
 
-> Toggle it on and off from a **system-tray icon** — red = idle, green =
-> recording. Click to start, click to stop; the summary is generated
-> automatically when you stop.
+> Runs as a **desktop app**: one window with a big Start/Stop button, a live
+> transcript that streams in as you talk, a session browser, and in-app model &
+> settings management. Click Start to record, Stop to finish; the summary is
+> generated automatically. (A minimal system-tray mode is also included.)
 
 ## Features
 
@@ -24,7 +25,10 @@ machine and every transcript and summary is stored inside the install folder.
   (or **Ollama**) instead of the bundled local LLM.
 - 📦 **Self-installing** — one command downloads whisper.cpp, llama.cpp, and the
   model files; nothing leaves your computer.
-- 🔘 **On/off toggle** via the tray, or `start` / `stop` from the CLI.
+- 🔘 **On/off toggle** — a big button in the desktop app (or a tray icon, or
+  `start` / `stop` from the CLI).
+- 🖥️ **Desktop GUI** (Tkinter, no extra dependencies) with live transcript,
+  session browser, and in-app model downloads & settings.
 
 ## Requirements
 
@@ -72,16 +76,30 @@ note-taker.cmd doctor
 
 ## Usage
 
-### Tray (default)
+### Desktop app (default)
+
+Launch it by **double-clicking the "Note Taker" Desktop shortcut** (created by
+the installer) or **`Note Taker.vbs`** in this folder. From a terminal:
 
 ```powershell
-note-taker.cmd
+note-taker.cmd          # opens the GUI window
 ```
 
-A tray icon appears. **Click it** (or use the menu) to start/stop. The menu also
-lets you switch **Language**, **Whisper model**, and **Summarizer** backend, and
-open the transcripts folder. When you stop, the transcript is finalized and a
-summary is generated automatically.
+The window has:
+
+- **Record** — a big **Start/Stop** button, an elapsed timer, and the **live
+  transcript** streaming in as each chunk is recognized.
+- **Sessions** — browse past meetings; view the transcript and the generated
+  **notes**, re-summarize with any backend, or open the folder.
+- **Settings** — pick **Language**, **Whisper model**, **Summarizer** backend,
+  **Local LLM**, audio sources, and chunk size; download models in-app.
+- **Setup** — see dependency status, install the engine binaries, and watch a
+  live log.
+
+When you press **Stop**, the transcript is finalized and the summary is
+generated automatically, then shown in the Sessions tab.
+
+> Prefer a tray icon instead of a window? Run `note-taker.cmd tray`.
 
 ### Command line
 
