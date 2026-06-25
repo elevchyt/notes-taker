@@ -45,6 +45,9 @@ $ico = Join-Path $Dir 'assets\note-taker.ico'
     --collect-all soundcard `
     --collect-all soxr `
     --collect-all uvicorn `
+    --collect-all websockets `
+    --collect-all anyio `
+    --collect-all h11 `
     --collect-all fastapi `
     --collect-all starlette `
     --collect-all pydantic `

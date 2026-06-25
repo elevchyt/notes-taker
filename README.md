@@ -115,6 +115,25 @@ Notes:
 - Put the exe in a **writable** folder (e.g. your user folder or Desktop), not
   `C:\Program Files`, so it can create its `data/` folder beside itself.
 
+### Option C — build a Windows installer (recommended for releases)
+
+Wrap the exe in a proper installer (`NoteTakerSetup.exe`) using
+[Inno Setup](https://jrsoftware.org/isinfo.php):
+
+```powershell
+winget install JRSoftware.InnoSetup            # one-time
+powershell -ExecutionPolicy Bypass -File build_installer.ps1
+```
+
+This builds the exe (if needed) and produces
+**`installer\Output\NoteTakerSetup.exe`**. It's a **per-user install (no admin /
+UAC)** to `%LOCALAPPDATA%\Programs\Note Taker`, with Start Menu + optional
+Desktop shortcuts and an uninstaller. Because the install folder is user-
+writable, the app's `data/` (models, transcripts, summaries) lives right beside
+the exe. Uninstalling removes the app and the downloaded engine/model caches but
+**keeps your transcripts** (`data\sessions`). This is the file to attach to a
+GitHub release.
+
 ## Usage
 
 ### Desktop app (default)

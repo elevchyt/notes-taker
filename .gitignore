@@ -15,6 +15,9 @@ __pycache__/
 /dist/
 *.spec
 
+# Inno Setup installer output (release artifact, not committed)
+installer/Output/
+
 # Runtime data lives in the install folder but must stay local & private.
 # Transcripts and summaries can contain sensitive meeting content.
 data/sessions/

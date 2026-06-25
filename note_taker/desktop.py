@@ -42,7 +42,10 @@ def _wait_health(port: int, timeout: float = 25.0) -> bool:
 def _make_server(port: int):
     import uvicorn
     from .server import app
-    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+    # log_config=None + access_log=False: don't let uvicorn install stdout/stderr
+    # stream handlers, which are None in a windowed exe and would crash on write.
+    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning",
+                            log_config=None, access_log=False)
     return uvicorn.Server(config)
 
 
