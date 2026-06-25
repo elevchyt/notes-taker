@@ -1,0 +1,9 @@
+# Runtime dependencies for Note Taker.
+# Installed into the local .venv by install.py (these are NOT used by the
+# installer's own bootstrap downloads, which rely only on the stdlib).
+
+numpy>=1.24
+soundcard>=0.4.3      # mic + WASAPI loopback (system audio) capture
+soxr>=0.3.7           # high-quality resampling to 16 kHz for whisper
+pystray>=0.19.5       # system-tray on/off toggle
+Pillow>=10.0.0        # tray icon rendering

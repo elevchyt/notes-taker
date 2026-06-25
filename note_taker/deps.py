@@ -1,0 +1,59 @@
+"""Dependency bootstrap: engine binaries + model files + default config.
+
+stdlib-only. Shared by install.py (after it builds the venv) and the
+`note-taker install` command. Does NOT manage the Python venv/pip itself.
+"""
+from __future__ import annotations
+
+from . import paths, models
+from .config import Config, write_example, DEFAULT_CONFIG
+from .util import get_logger
+
+log = get_logger("note_taker.deps")
+
+
+def ensure_config(whisper_model: str, llm_model: str) -> None:
+    write_example()
+    if not paths.CONFIG_PATH.exists():
+        cfg = Config()
+        cfg.set("whisper_model", whisper_model)
+        cfg.set("summarizer.local_model", llm_model)
+        cfg.save()
+        log.info("Wrote default config: %s", paths.CONFIG_PATH)
+    else:
+        log.info("Config already exists: %s", paths.CONFIG_PATH)
+
+
+def bootstrap(*, whisper_model: str = models.DEFAULT_WHISPER_MODEL,
+              llm_model: str = models.DEFAULT_LLM_MODEL,
+              skip_binaries: bool = False, skip_llm: bool = False,
+              binaries_only: bool = False, force: bool = False,
+              write_config: bool = True) -> None:
+    paths.ensure_dirs()
+
+    if not skip_binaries:
+        log.info("== Installing whisper.cpp binary ==")
+        models.install_whisper_binary(force=force)
+        if not skip_llm:
+            log.info("== Installing llama.cpp binary ==")
+            try:
+                models.install_llama_binary(force=force)
+            except Exception as exc:
+                log.warning("llama.cpp install failed (%s). Local summarization "
+                            "won't work until binaries are present; you can still "
+                            "use the claude/opencode backends.", exc)
+
+    if not binaries_only:
+        log.info("== Downloading whisper model '%s' ==", whisper_model)
+        models.download_whisper_model(whisper_model, force=force)
+        if not skip_llm:
+            log.info("== Downloading LLM model '%s' ==", llm_model)
+            try:
+                models.download_llm_model(llm_model, force=force)
+            except Exception as exc:
+                log.warning("LLM model download failed (%s). You can retry with "
+                            "`note-taker models download %s`.", exc, llm_model)
+
+    if write_config:
+        ensure_config(whisper_model, llm_model)
+    log.info("Bootstrap complete.")

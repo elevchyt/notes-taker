@@ -1,0 +1,28 @@
+# --- Note Taker: never commit private meeting data or huge binaries ---
+
+# Python virtual environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Runtime data lives in the install folder but must stay local & private.
+# Transcripts and summaries can contain sensitive meeting content.
+data/sessions/
+data/logs/
+data/bin/
+data/models/
+
+# Local, machine-specific config (keep config.example.json tracked)
+config.json
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,86 @@
+"""Central, install-folder-relative path resolution.
+
+Everything (binaries, models, transcripts, summaries, logs, config) lives under
+the install folder so the whole tool is self-contained and portable, exactly as
+required: transcripts + summaries are stored in the installation folder.
+"""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+
+def install_root() -> Path:
+    """The note-taker install directory (the repo / unzip folder).
+
+    Overridable with NOTE_TAKER_HOME for advanced setups. By default this is the
+    parent of the ``note_taker`` package directory.
+    """
+    env = os.environ.get("NOTE_TAKER_HOME")
+    if env:
+        return Path(env).expanduser().resolve()
+    return Path(__file__).resolve().parent.parent
+
+
+ROOT = install_root()
+DATA = ROOT / "data"
+BIN = DATA / "bin"
+MODELS = DATA / "models"
+SESSIONS = DATA / "sessions"
+LOG_DIR = DATA / "logs"
+
+WHISPER_BIN_DIR = BIN / "whisper"
+LLAMA_BIN_DIR = BIN / "llama"
+WHISPER_MODELS_DIR = MODELS / "whisper"
+LLM_MODELS_DIR = MODELS / "llm"
+
+CONFIG_PATH = ROOT / "config.json"
+CONFIG_EXAMPLE_PATH = ROOT / "config.example.json"
+VENV_DIR = ROOT / ".venv"
+
+# Runtime control files (simple file-based IPC for `note-taker stop`)
+RUN_DIR = DATA / "run"
+PID_FILE = RUN_DIR / "engine.pid"
+STOP_FLAG = RUN_DIR / "stop.flag"
+STATUS_FILE = RUN_DIR / "status.json"
+
+
+def ensure_dirs() -> None:
+    for d in (DATA, BIN, MODELS, SESSIONS, LOG_DIR, WHISPER_BIN_DIR, LLAMA_BIN_DIR,
+              WHISPER_MODELS_DIR, LLM_MODELS_DIR, RUN_DIR):
+        d.mkdir(parents=True, exist_ok=True)
+
+
+def _exe(name: str) -> str:
+    return name + (".exe" if os.name == "nt" else "")
+
+
+def whisper_exe() -> Path | None:
+    """Locate the whisper.cpp CLI (newer ``whisper-cli`` or legacy ``main``)."""
+    for name in ("whisper-cli", "main", "whisper"):
+        for p in WHISPER_BIN_DIR.rglob(_exe(name)):
+            if p.is_file():
+                return p
+    return None
+
+
+def llama_server_exe() -> Path | None:
+    for p in LLAMA_BIN_DIR.rglob(_exe("llama-server")):
+        if p.is_file():
+            return p
+    return None
+
+
+def llama_cli_exe() -> Path | None:
+    for name in ("llama-cli", "main"):
+        for p in LLAMA_BIN_DIR.rglob(_exe(name)):
+            if p.is_file():
+                return p
+    return None
+
+
+def venv_python() -> Path:
+    if os.name == "nt":
+        return VENV_DIR / "Scripts" / "python.exe"
+    return VENV_DIR / "bin" / "python"

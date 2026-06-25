@@ -1,0 +1,27 @@
+{
+  "language": "en",
+  "whisper_model": "small.en",
+  "summarizer": {
+    "backend": "local",
+    "local_model": "qwen2.5-3b-instruct",
+    "claude_cmd": "claude",
+    "opencode_cmd": "opencode",
+    "ollama_model": "llama3.1:8b",
+    "extra_instructions": ""
+  },
+  "audio": {
+    "capture_mic": true,
+    "capture_system": true,
+    "mic_device": null,
+    "system_device": null,
+    "chunk_seconds": 30
+  },
+  "transcription": {
+    "threads": 0,
+    "translate": false
+  },
+  "storage": {
+    "keep_audio": false
+  },
+  "auto_summarize_on_stop": true
+}
