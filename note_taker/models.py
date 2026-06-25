@@ -72,7 +72,7 @@ LLM_MODELS: dict[str, dict] = {
 }
 
 # base.en is the default: ~142 MB, fast to download, good enough for meetings.
-# Upgrade to small/medium from the GUI Settings tab for higher accuracy.
+# Upgrade to small/medium from the Settings tab for higher accuracy.
 DEFAULT_WHISPER_MODEL = "base.en"
 DEFAULT_LLM_MODEL = "qwen2.5-3b-instruct"
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Entry point for the single-file ``NoteTaker.exe`` (PyInstaller target).
 
-Double-clicking the exe launches with no arguments, which opens the desktop GUI.
+Double-clicking the exe launches with no arguments, which opens the desktop app.
 The exe also accepts the normal CLI subcommands if run from a terminal, e.g.
 ``NoteTaker.exe doctor`` or ``NoteTaker.exe install``.
 """

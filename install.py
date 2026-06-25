@@ -57,7 +57,7 @@ def pip_install(py: Path, req: Path) -> None:
 
 
 def create_shortcuts(venv_dir: Path) -> None:
-    """Create Desktop + Start Menu shortcuts that launch the GUI (Windows only)."""
+    """Create Desktop + Start Menu shortcuts that launch the app (Windows only)."""
     if os.name != "nt":
         return
     pythonw = venv_dir / "Scripts" / "pythonw.exe"
@@ -71,7 +71,7 @@ def create_shortcuts(venv_dir: Path) -> None:
         "  if (-not (Test-Path $d)) { continue }"
         "  $lnk = $w.CreateShortcut((Join-Path $d 'Note Taker.lnk'));"
         f"  $lnk.TargetPath = '{target}';"
-        "  $lnk.Arguments = '-m note_taker gui';"
+        "  $lnk.Arguments = '-m note_taker desktop';"
         f"  $lnk.WorkingDirectory = '{ROOT}';"
         f"  $ico = '{ROOT / 'assets' / 'note-taker.ico'}';"
         "  if (Test-Path $ico) { $lnk.IconLocation = $ico };"
@@ -141,14 +141,14 @@ def main() -> int:
         print('  "Download everything"  to fetch the engine + models.')
         print("-" * 64)
     if os.name == "nt":
-        print("Launch the app (GUI):")
+        print("Launch the app:")
         print("    - Double-click the 'Note Taker' Desktop shortcut, or")
         print("    - Double-click 'Note Taker.vbs' in this folder.")
         print("Or from a terminal:")
-        print("    note-taker.cmd            (GUI)")
+        print("    note-taker.cmd            (desktop app)")
         print("    note-taker.cmd doctor     (status check)")
     else:
-        print("Launch the GUI:")
+        print("Launch the app:")
         print(f"    {_venv_python(venv_dir)} -m note_taker")
     return 0
 

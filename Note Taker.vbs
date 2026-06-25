@@ -8,7 +8,7 @@ pyw = baseDir & "\.venv\Scripts\pythonw.exe"
 
 If fso.FileExists(pyw) Then
     sh.CurrentDirectory = baseDir
-    cmd = """" & pyw & """ -m note_taker gui"
+    cmd = """" & pyw & """ -m note_taker desktop"
     sh.Run cmd, 0, False
 Else
     MsgBox "Note Taker is not installed yet." & vbCrLf & vbCrLf & _

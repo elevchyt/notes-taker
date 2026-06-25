@@ -44,8 +44,6 @@ $ico = Join-Path $Dir 'assets\note-taker.ico'
     --add-data "$dist;note_taker/webui/dist" `
     --collect-all soundcard `
     --collect-all soxr `
-    --collect-all pystray `
-    --collect-all PIL `
     --collect-all uvicorn `
     --collect-all fastapi `
     --collect-all starlette `

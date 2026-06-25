@@ -3,8 +3,6 @@
   note-taker                 # launch the desktop app (React UI in a native window)
   note-taker desktop         # same as above
   note-taker serve [--browser] [--port N]   # run the backend, optionally open a browser
-  note-taker gui             # legacy Tkinter UI (fallback)
-  note-taker tray            # minimal system-tray controller (alternative)
   note-taker start [--title] # headless recording until `stop`/Ctrl+C
   note-taker stop            # stop a running headless recording
   note-taker status          # show whether a recording is active
@@ -39,18 +37,6 @@ def _cmd_desktop(args) -> int:
 def _cmd_serve(args) -> int:
     from .desktop import serve
     serve(port=args.port, open_browser=args.browser)
-    return 0
-
-
-def _cmd_gui(args) -> int:
-    from .gui import main as gui_main
-    gui_main(Config.load())
-    return 0
-
-
-def _cmd_tray(args) -> int:
-    from .tray import main as tray_main
-    tray_main(Config.load())
     return 0
 
 
@@ -275,8 +261,6 @@ def build_parser() -> argparse.ArgumentParser:
     sv = sub.add_parser("serve", help="Run the backend server (optionally open a browser).")
     sv.add_argument("--browser", action="store_true", help="Open the UI in your browser.")
     sv.add_argument("--port", type=int, default=None, help="Port (default: auto).")
-    sub.add_parser("gui", help="Legacy Tkinter UI (fallback).")
-    sub.add_parser("tray", help="Launch the minimal system-tray controller.")
 
     sp = sub.add_parser("start", help="Start a headless recording.")
     sp.add_argument("--title", help="Optional session title.")
@@ -334,8 +318,6 @@ def build_parser() -> argparse.ArgumentParser:
 _DISPATCH = {
     "desktop": _cmd_desktop,
     "serve": _cmd_serve,
-    "gui": _cmd_gui,
-    "tray": _cmd_tray,
     "start": _cmd_start,
     "stop": _cmd_stop,
     "status": _cmd_status,

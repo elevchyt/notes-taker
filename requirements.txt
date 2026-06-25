@@ -13,6 +13,5 @@ uvicorn[standard]>=0.29
 pywebview>=5.0
 pythonnet>=3.0.3 ; sys_platform == "win32"   # pywebview EdgeChromium backend
 
-# Legacy Tkinter tray fallback + icon generation.
-pystray>=0.19.5
+# App-icon generation only (make_icon.py); not used at runtime.
 Pillow>=10.0.0

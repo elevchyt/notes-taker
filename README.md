@@ -12,7 +12,7 @@ machine and every transcript and summary is stored inside the install folder.
 > One window with a big Start/Stop button, a live transcript that streams in as
 > you talk, a session browser, in-app model downloads with **progress bars**, and
 > settings. Click Start to record, Stop to finish; the summary is generated
-> automatically. (A legacy Tkinter UI and a system-tray mode are also included.)
+> automatically.
 
 ## Features
 
@@ -22,13 +22,13 @@ machine and every transcript and summary is stored inside the install folder.
 - 🧠 **Local summarization** (Summary / Key Points / Decisions / Action Items /
   Open Questions) — 100% offline by default.
 - 🌍 **Language options** — English-only models for speed, multilingual models
-  for **Greek** and others, selectable from the tray or config.
+  for **Greek** and others, selectable from the Settings tab.
 - 🔌 **Optional offload** — send summarization to **Claude Code** or **OpenCode**
   (or **Ollama**) instead of the bundled local LLM.
 - 📦 **Self-installing** — one command downloads whisper.cpp, llama.cpp, and the
   model files; nothing leaves your computer.
-- 🔘 **On/off toggle** — a big button in the desktop app (or a tray icon, or
-  `start` / `stop` from the CLI).
+- 🔘 **On/off toggle** — a big button in the desktop app (or `start` / `stop`
+  from the CLI).
 - 🖥️ **Modern UI** — React + Tailwind + shadcn/ui in a native window, with a
   live transcript, session browser, settings, and **download progress bars**.
 
@@ -141,9 +141,8 @@ native Edge WebView2 window (via pywebview). It has:
 When you press **Stop**, the transcript is finalized and the summary is
 generated automatically, then shown in the Sessions tab.
 
-> Alternatives: `note-taker.cmd serve --browser` runs the same UI in your
-> browser; `note-taker.cmd tray` is a minimal tray icon; `note-taker.cmd gui`
-> is the legacy Tkinter window.
+> Prefer a browser tab? `note-taker.cmd serve --browser` runs the same UI in
+> your default browser instead of a native window.
 
 ### Command line
 
@@ -177,7 +176,7 @@ private meeting content is never committed.
 
 ## Languages / models
 
-Pick a model with the tray menu or:
+Pick a model in the Settings tab or:
 
 ```powershell
 note-taker.cmd models list
@@ -192,7 +191,7 @@ Note Taker automatically falls back to a multilingual model.
 
 ## Summarization backends
 
-Set `summarizer.backend` in `config.json` or from the tray menu:
+Set `summarizer.backend` in `config.json` or from the Settings tab:
 
 | backend    | what it does                                                        |
 |------------|---------------------------------------------------------------------|

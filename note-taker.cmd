@@ -1,6 +1,6 @@
 @echo off
 rem Convenience launcher for Note Taker. Runs the venv Python against the package.
-rem   note-taker.cmd            -> launches the system-tray controller
+rem   note-taker.cmd            -> launches the desktop app (React UI)
 rem   note-taker.cmd doctor     -> environment check
 rem   note-taker.cmd start      -> headless recording
 setlocal
