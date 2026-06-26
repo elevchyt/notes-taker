@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from . import paths, models, deps
 from .config import Config, coerce
 from .engine import Engine
-from .storage import list_sessions, resolve_session
+from .storage import list_sessions, resolve_session, session_duration_seconds
 from .util import get_logger
 
 log = get_logger("note_taker.server")
@@ -215,6 +215,7 @@ async def get_sessions(offset: int = 0, limit: int = 0):
             "name": s.dir.name,
             "title": m.get("title", s.dir.name),
             "started_at": m.get("started_at"),
+            "duration": session_duration_seconds(m),
             "chunks": m.get("chunks", 0),
             "summarized": bool(m.get("summarized")),
         })

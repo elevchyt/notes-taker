@@ -5,11 +5,11 @@ import {
   Clock,
   FileText,
   FolderOpen,
-  Layers,
   Loader2,
   RefreshCw,
   Share2,
   Sparkles,
+  Timer,
   Volume2,
 } from "lucide-react"
 import ReactMarkdown from "react-markdown"
@@ -281,10 +281,12 @@ export function SessionsTab({
                       <Clock className="h-3 w-3" />
                       {formatStarted(s.started_at)}
                     </span>
-                    <span className="flex items-center gap-1">
-                      <Layers className="h-3 w-3" />
-                      {s.chunks}
-                    </span>
+                    {s.duration != null && (
+                      <span className="flex items-center gap-1">
+                        <Timer className="h-3 w-3" />
+                        {formatDuration(s.duration)}
+                      </span>
+                    )}
                   </div>
                 </button>
               ))
@@ -485,14 +487,36 @@ function SessionSkeleton() {
   )
 }
 
-function formatStarted(value: string | null): string {
-  if (!value) return "—"
+/** Parse a session timestamp ("YYYYMMDD-HHMMSS"), falling back to ISO/Date. */
+function parseSessionTs(value: string | null): Date | null {
+  if (!value) return null
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(value)
+  if (m) {
+    const [, y, mo, d, h, mi, s] = m
+    return new Date(+y, +mo - 1, +d, +h, +mi, +s)
+  }
   const d = new Date(value)
-  if (isNaN(d.getTime())) return value
+  return isNaN(d.getTime()) ? null : d
+}
+
+function formatStarted(value: string | null): string {
+  const d = parseSessionTs(value)
+  if (!d) return value ?? "—"
   return d.toLocaleString(undefined, {
     month: "short",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   })
+}
+
+/** Compact recording length, e.g. "45s", "3m 24s", "1h 5m". */
+function formatDuration(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = s % 60
+  if (h > 0) return `${h}h ${m}m`
+  if (m > 0) return `${m}m ${sec}s`
+  return `${sec}s`
 }

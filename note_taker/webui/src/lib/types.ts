@@ -17,6 +17,8 @@ export interface SessionListItem {
   name: string
   title: string
   started_at: string | null
+  /** Recording length in seconds, or null if unknown. */
+  duration: number | null
   chunks: number
   summarized: boolean
 }

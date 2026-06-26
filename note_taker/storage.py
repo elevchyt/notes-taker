@@ -198,6 +198,18 @@ class Session:
         self.update_meta(ended_at=datetime.now().strftime("%Y%m%d-%H%M%S"))
 
 
+def session_duration_seconds(meta: dict) -> Optional[int]:
+    """Recording length in seconds from a session's metadata, or None when it
+    can't be determined (missing or unparseable timestamps)."""
+    fmt = "%Y%m%d-%H%M%S"
+    try:
+        start = datetime.strptime(meta.get("started_at"), fmt)
+        end = datetime.strptime(meta.get("ended_at"), fmt)
+    except (ValueError, TypeError):
+        return None
+    return max(0, int((end - start).total_seconds()))
+
+
 def list_sessions() -> list[Session]:
     if not paths.SESSIONS.exists():
         return []
