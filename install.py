@@ -93,8 +93,8 @@ def main() -> int:
     parser.add_argument("--whisper-model", default="base.en",
                         help="Whisper model to download (default: base.en, ~142 MB). "
                              "Use 'small'/'medium' for higher accuracy, 'tiny.en' for speed.")
-    parser.add_argument("--llm-model", default="qwen2.5-3b-instruct",
-                        help="Local summarization LLM (default: qwen2.5-3b-instruct).")
+    parser.add_argument("--llm-model", default="qwen3.5-4b",
+                        help="Local summarization LLM (default: qwen3.5-4b).")
     parser.add_argument("--skip-venv", action="store_true",
                         help="Do not create the venv / install pip deps.")
     parser.add_argument("--no-shortcut", action="store_true",

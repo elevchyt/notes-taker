@@ -10,6 +10,7 @@ Backends:
 from __future__ import annotations
 
 import json
+import re
 import socket
 import subprocess
 import time
@@ -32,6 +33,22 @@ LANG_NAMES = {
 
 class SummarizationError(RuntimeError):
     pass
+
+
+# Reasoning models (Qwen3.x, etc.) emit a "<think> ... </think>" block before
+# the actual answer. We ask the server to disable it, but strip it defensively
+# in case a model/template ignores the flag — otherwise it leaks into the notes.
+_THINK_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL | re.IGNORECASE)
+
+
+def _strip_reasoning(text: str) -> str:
+    text = _THINK_RE.sub("", text)
+    # Some chat templates pre-fill the opening "<think>", so only the closing
+    # tag appears in the output. Drop everything up to the final "</think>".
+    idx = text.lower().rfind("</think>")
+    if idx != -1:
+        text = text[idx + len("</think>"):]
+    return text.strip()
 
 
 def _language_clause(language: Optional[str]) -> str:
@@ -147,9 +164,13 @@ class _LlamaServer:
             "temperature": temperature,
             "max_tokens": max_tokens,
             "stream": False,
+            # Keep reasoning models (Qwen3.x) in non-thinking mode so the output
+            # is clean notes, not a "<think>" trace. Ignored by models that have
+            # no such template kwarg.
+            "chat_template_kwargs": {"enable_thinking": False},
         }
         data = _post_json(self.base + "/v1/chat/completions", payload, timeout=900)
-        return data["choices"][0]["message"]["content"].strip()
+        return _strip_reasoning(data["choices"][0]["message"]["content"])
 
     def __exit__(self, *exc) -> None:
         if self.proc and self.proc.poll() is None:
@@ -206,7 +227,7 @@ def _summarize_ollama(transcript: str, language: str, cmd: str, model: str,
         raise SummarizationError(
             f"Ollama failed (code {proc.returncode}): "
             f"{(proc.stderr or '').strip()[-300:]}")
-    return (proc.stdout or "").strip()
+    return _strip_reasoning(proc.stdout or "")
 
 
 # ---------------------------------------------------------------------------

@@ -51,6 +51,12 @@ DEFAULT_MULTILINGUAL = "small"
 # instruct models that run on CPU.
 # ---------------------------------------------------------------------------
 LLM_MODELS: dict[str, dict] = {
+    "qwen3.5-4b": {
+        "file": "Qwen3.5-4B-Q4_K_M.gguf",
+        "url": f"{HF}/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf",
+        "size_mb": 2740,
+        "desc": "Qwen3.5 4B (hybrid MoE, 201 languages incl. Greek; thinking disabled)",
+    },
     "qwen2.5-3b-instruct": {
         "file": "qwen2.5-3b-instruct-q4_k_m.gguf",
         "url": f"{HF}/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf",
@@ -74,7 +80,7 @@ LLM_MODELS: dict[str, dict] = {
 # base.en is the default: ~142 MB, fast to download, good enough for meetings.
 # Upgrade to small/medium from the Settings tab for higher accuracy.
 DEFAULT_WHISPER_MODEL = "base.en"
-DEFAULT_LLM_MODEL = "qwen2.5-3b-instruct"
+DEFAULT_LLM_MODEL = "qwen3.5-4b"
 
 
 # ---------------------------------------------------------------------------

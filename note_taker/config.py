@@ -15,7 +15,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "summarizer": {
         # local | claude | opencode | ollama
         "backend": "local",
-        "local_model": "qwen2.5-3b-instruct",
+        "local_model": "qwen3.5-4b",
         "claude_cmd": "claude",
         "opencode_cmd": "opencode",
         "ollama_model": "llama3.1:8b",
