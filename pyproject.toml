@@ -8,9 +8,12 @@ version = "1.2.0"
 description = "Local-only AI meeting note taker: captures mic + system audio, transcribes with whisper.cpp, and summarizes with a local LLM (optionally offloaded to Claude Code / OpenCode)."
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = { text = "GPL-3.0-or-later" }
 authors = [{ name = "Lefteris Hytiroglou" }]
 keywords = ["whisper", "transcription", "meetings", "local-ai", "llama.cpp"]
+classifiers = [
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+]
 dependencies = [
     "numpy>=1.24",
     "soundcard>=0.4.3",
