@@ -5,7 +5,7 @@ import type {
   HealthResponse,
   ModelsResponse,
   SessionDetail,
-  SessionListItem,
+  SessionsPage,
   SetupStatus,
   ShareResponse,
 } from "./types"
@@ -58,11 +58,16 @@ export const api = {
       { method: "POST", body: JSON.stringify(title ? { title } : {}) },
     ),
   stopRecording: () =>
-    request<{ ok: boolean; session?: string }>("/api/recording/stop", {
-      method: "POST",
-    }),
+    request<{ ok: boolean; session?: string | null; discarded?: boolean }>(
+      "/api/recording/stop",
+      { method: "POST" },
+    ),
 
-  sessions: () => request<SessionListItem[]>("/api/sessions"),
+  /** One page of sessions (newest first). `limit<=0` returns all. */
+  sessions: (offset = 0, limit = 0) =>
+    request<SessionsPage>(
+      `/api/sessions?offset=${offset}&limit=${limit}`,
+    ),
   session: (name: string) =>
     request<SessionDetail>(`/api/sessions/${encodeURIComponent(name)}`),
   summarize: (name: string, backend?: string) =>

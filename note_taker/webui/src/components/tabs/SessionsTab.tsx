@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import {
   AlertTriangle,
   CheckCircle2,
@@ -19,6 +19,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Select,
   SelectContent,
@@ -33,6 +34,7 @@ import { cn } from "@/lib/utils"
 import type { SessionDetail, SessionListItem } from "@/lib/types"
 
 const BACKENDS = ["local", "claude", "opencode", "ollama"]
+const PAGE_SIZE = 20
 
 export function SessionsTab({
   store,
@@ -43,12 +45,18 @@ export function SessionsTab({
 }) {
   const { sessionsVersion, openSessionRequest, clearOpenSessionRequest } = store
   const [sessions, setSessions] = useState<SessionListItem[]>([])
+  const [total, setTotal] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [detail, setDetail] = useState<SessionDetail | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [backend, setBackend] = useState("local")
   const [summarizing, setSummarizing] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const scrollRootRef = useRef<HTMLDivElement>(null)
+  const sentinelRef = useRef<HTMLDivElement>(null)
   // null = not loaded yet; otherwise whether a Pastebin API key is configured.
   const [hasShareKey, setHasShareKey] = useState<boolean | null>(null)
 
@@ -61,23 +69,64 @@ export function SessionsTab({
       .catch(() => setHasShareKey(false))
   }, [])
 
-  const loadSessions = useCallback(async () => {
+  // Load (or reload) the first page. Keeps the current selection if any, else
+  // selects the newest session.
+  const loadFirstPage = useCallback(async () => {
+    setLoading(true)
     try {
-      const list = await api.sessions()
-      setSessions(list)
-      setSelected((cur) => {
-        if (cur && list.some((s) => s.name === cur)) return cur
-        return list[0]?.name ?? null
-      })
+      const page = await api.sessions(0, PAGE_SIZE)
+      setSessions(page.items)
+      setTotal(page.total)
+      setHasMore(page.has_more)
+      setSelected((cur) => cur ?? page.items[0]?.name ?? null)
     } catch (e) {
       toast.error(`Failed to load sessions: ${(e as Error).message}`)
+    } finally {
+      setLoading(false)
     }
   }, [])
 
+  // Append the next page (infinite scroll).
+  const loadMore = useCallback(async () => {
+    setLoadingMore(true)
+    try {
+      const page = await api.sessions(sessions.length, PAGE_SIZE)
+      setSessions((prev) => {
+        const seen = new Set(prev.map((s) => s.name))
+        return [...prev, ...page.items.filter((s) => !seen.has(s.name))]
+      })
+      setTotal(page.total)
+      setHasMore(page.has_more)
+    } catch (e) {
+      toast.error(`Failed to load more sessions: ${(e as Error).message}`)
+    } finally {
+      setLoadingMore(false)
+    }
+  }, [sessions.length])
+
   // Initial + on sessions_changed.
   useEffect(() => {
-    void loadSessions()
-  }, [loadSessions, sessionsVersion])
+    void loadFirstPage()
+  }, [loadFirstPage, sessionsVersion])
+
+  // Infinite scroll: load the next page when the sentinel nears the viewport.
+  useEffect(() => {
+    const viewport = scrollRootRef.current?.querySelector<HTMLElement>(
+      "[data-radix-scroll-area-viewport]",
+    )
+    const sentinel = sentinelRef.current
+    if (!viewport || !sentinel) return
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && hasMore && !loadingMore && !loading) {
+          void loadMore()
+        }
+      },
+      { root: viewport, rootMargin: "160px" },
+    )
+    obs.observe(sentinel)
+    return () => obs.disconnect()
+  }, [hasMore, loadingMore, loading, loadMore])
 
   // Honor open_session events.
   useEffect(() => {
@@ -180,67 +229,82 @@ export function SessionsTab({
   return (
     <div className="grid gap-5 lg:grid-cols-[300px_1fr]">
       {/* Session list */}
-      <Card className="flex max-h-[640px] flex-col">
+      <Card className="flex h-[640px] flex-col">
         <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
           <span className="text-sm font-medium">
             Sessions
             <span className="ml-1.5 text-xs text-muted-foreground">
-              ({sessions.length})
+              ({total})
             </span>
           </span>
           <Button
             variant="ghost"
             size="icon"
             className="h-7 w-7"
-            onClick={() => loadSessions()}
+            onClick={() => loadFirstPage()}
           >
             <RefreshCw className="h-3.5 w-3.5" />
           </Button>
         </div>
-        <ScrollArea className="flex-1">
+        <ScrollArea ref={scrollRootRef} className="flex-1">
           <div className="space-y-1 p-2">
-            {sessions.length === 0 && (
+            {loading && sessions.length === 0 ? (
+              Array.from({ length: 6 }).map((_, i) => (
+                <SessionSkeleton key={i} />
+              ))
+            ) : sessions.length === 0 ? (
               <p className="px-3 py-8 text-center text-sm text-muted-foreground">
                 No sessions yet.
               </p>
-            )}
-            {sessions.map((s) => (
-              <button
-                key={s.name}
-                onClick={() => setSelected(s.name)}
-                className={cn(
-                  "w-full rounded-lg px-3 py-2.5 text-left transition-colors",
-                  selected === s.name
-                    ? "bg-primary/15 ring-1 ring-primary/40"
-                    : "hover:bg-secondary/60",
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-medium">
-                    {s.title}
-                  </span>
-                  {s.summarized && (
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            ) : (
+              sessions.map((s) => (
+                <button
+                  key={s.name}
+                  onClick={() => setSelected(s.name)}
+                  className={cn(
+                    "w-full rounded-lg px-3 py-2.5 text-left transition-colors",
+                    selected === s.name
+                      ? "bg-primary/15 ring-1 ring-primary/40"
+                      : "hover:bg-secondary/60",
                   )}
-                </div>
-                <div className="mt-1 flex items-center gap-3 text-[11px] text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {formatStarted(s.started_at)}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Layers className="h-3 w-3" />
-                    {s.chunks}
-                  </span>
-                </div>
-              </button>
-            ))}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-medium">
+                      {s.title}
+                    </span>
+                    {s.summarized && (
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                    )}
+                  </div>
+                  <div className="mt-1 flex items-center gap-3 text-[11px] text-muted-foreground">
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      {formatStarted(s.started_at)}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Layers className="h-3 w-3" />
+                      {s.chunks}
+                    </span>
+                  </div>
+                </button>
+              ))
+            )}
+            {/* Infinite-scroll sentinel + loading skeletons */}
+            {(hasMore || loadingMore) && (
+              <div className="space-y-1">
+                {loadingMore &&
+                  Array.from({ length: 3 }).map((_, i) => (
+                    <SessionSkeleton key={`more-${i}`} />
+                  ))}
+                <div ref={sentinelRef} className="h-1" />
+              </div>
+            )}
           </div>
         </ScrollArea>
       </Card>
 
       {/* Detail */}
-      <Card className="flex min-h-[640px] flex-col">
+      <Card className="flex h-[640px] flex-col">
         {!selected ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted-foreground">
             <FileText className="h-8 w-8 opacity-30" />
@@ -359,7 +423,7 @@ export function SessionsTab({
                   value="notes"
                   className="mt-3 flex-1 overflow-hidden"
                 >
-                  <ScrollArea className="h-[480px] rounded-lg border border-border/60 bg-background/30 p-5">
+                  <ScrollArea className="h-full rounded-lg border border-border/60 bg-background/30 p-5">
                     {detail?.summary ? (
                       <div className="prose-notes">
                         <ReactMarkdown remarkPlugins={[remarkGfm]}>
@@ -385,7 +449,7 @@ export function SessionsTab({
                   value="transcript"
                   className="mt-3 flex-1 overflow-hidden"
                 >
-                  <ScrollArea className="h-[480px] rounded-lg border border-border/60 bg-background/30 p-5">
+                  <ScrollArea className="h-full rounded-lg border border-border/60 bg-background/30 p-5">
                     {detail?.transcript ? (
                       <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-foreground/90">
                         {detail.transcript}
@@ -403,6 +467,20 @@ export function SessionsTab({
           </>
         )}
       </Card>
+    </div>
+  )
+}
+
+function SessionSkeleton() {
+  return (
+    <div className="w-full rounded-lg px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <Skeleton className="h-4 w-32" />
+      </div>
+      <div className="mt-2 flex items-center gap-3">
+        <Skeleton className="h-3 w-20" />
+        <Skeleton className="h-3 w-6" />
+      </div>
     </div>
   )
 }

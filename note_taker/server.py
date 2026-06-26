@@ -193,23 +193,38 @@ async def stop_recording():
     name = session.dir.name if session else None
     if name:
         state.hub.emit({"type": "open_session", "name": name})
-    return {"ok": True, "session": name}
+    # The engine returns no session when the recording was too short and was
+    # discarded as accidental; tell the UI so it can say so instead of summarizing.
+    return {"ok": True, "session": name, "discarded": name is None}
 
 
 # ---- sessions ------------------------------------------------------------
 @app.get("/api/sessions")
-async def get_sessions():
-    out = []
-    for s in list_sessions():
+async def get_sessions(offset: int = 0, limit: int = 0):
+    """Paginated session list. ``limit<=0`` returns everything (oldest behavior).
+    Reading metadata is deferred to the requested page so paging stays cheap."""
+    all_sessions = list_sessions()
+    total = len(all_sessions)
+    offset = max(0, offset)
+    page = all_sessions[offset:offset + limit] if limit and limit > 0 \
+        else all_sessions[offset:]
+    items = []
+    for s in page:
         m = s.read_meta()
-        out.append({
+        items.append({
             "name": s.dir.name,
             "title": m.get("title", s.dir.name),
             "started_at": m.get("started_at"),
             "chunks": m.get("chunks", 0),
             "summarized": bool(m.get("summarized")),
         })
-    return out
+    return {
+        "items": items,
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "has_more": offset + len(items) < total,
+    }
 
 
 @app.get("/api/sessions/{name}")

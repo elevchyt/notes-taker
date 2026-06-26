@@ -21,6 +21,14 @@ export interface SessionListItem {
   summarized: boolean
 }
 
+export interface SessionsPage {
+  items: SessionListItem[]
+  total: number
+  offset: number
+  limit: number
+  has_more: boolean
+}
+
 export interface SessionDetail {
   name: string
   meta: Record<string, unknown>

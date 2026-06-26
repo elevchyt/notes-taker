@@ -4,7 +4,9 @@ from __future__ import annotations
 import json
 import os
 import queue
+import shutil
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
@@ -20,10 +22,15 @@ _SENTINEL = object()
 
 
 class Engine:
+    # Recordings shorter than this are treated as accidental and discarded
+    # entirely (no transcript, no summary, no saved session) on stop.
+    MIN_RECORDING_SECONDS = 6.0
+
     def __init__(self, config: Config):
         self.config = config
         self.session: Optional[Session] = None
         self._running = False
+        self._start_time: float = 0.0
         self._capture = None
         self._transcriber = None
         self._queue: "queue.Queue" = queue.Queue()
@@ -82,6 +89,7 @@ class Engine:
             )
             self._capture.start()
             self._running = True
+            self._start_time = time.time()
             self._clear_stop_flag()
             self._write_status()
 
@@ -133,10 +141,25 @@ class Engine:
             if session:
                 session.finalize()
             self._running = False
+            duration = (time.time() - self._start_time) if self._start_time else 0.0
+            self._start_time = 0.0
             self._clear_status()
 
         if self.on_state:
             self.on_state(False)
+
+        # Discard accidental, too-short recordings entirely (no saved session).
+        if session and duration < self.MIN_RECORDING_SECONDS:
+            log.info("Discarding short recording (%.1fs < %.0fs): %s",
+                     duration, self.MIN_RECORDING_SECONDS, session.dir.name)
+            try:
+                shutil.rmtree(session.dir, ignore_errors=True)
+            except OSError as exc:
+                log.warning("Could not remove discarded session %s: %s",
+                            session.dir.name, exc)
+            self.session = None
+            log.info("Recording discarded (too short).")
+            return None
 
         # Collapse the kept WAV chunks into one compact OGG (and drop the raw
         # chunks) so saved recordings are ~1/15th the size.

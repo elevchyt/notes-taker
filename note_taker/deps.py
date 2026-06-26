@@ -22,6 +22,17 @@ def prepare(whisper_model: str = models.DEFAULT_WHISPER_MODEL,
     ensure_config(whisper_model, llm_model)
 
 
+def _multilingual_sibling(whisper_model: str) -> str | None:
+    """The multilingual variant of an English-only whisper model (``base.en`` ->
+    ``base``), or None if there is no such sibling (already multilingual, etc.)."""
+    if not whisper_model.endswith(".en"):
+        return None
+    sibling = whisper_model[:-3]
+    if models.WHISPER_MODELS.get(sibling, {}).get("multilingual"):
+        return sibling
+    return None
+
+
 def ensure_config(whisper_model: str, llm_model: str) -> None:
     write_example()
     if not paths.CONFIG_PATH.exists():
@@ -56,6 +67,16 @@ def bootstrap(*, whisper_model: str = models.DEFAULT_WHISPER_MODEL,
     if not binaries_only:
         log.info("== Downloading whisper model '%s' ==", whisper_model)
         models.download_whisper_model(whisper_model, force=force, progress_cb=progress_cb)
+        # Also fetch the multilingual sibling (e.g. base.en -> base) so switching
+        # to a non-English language works offline without a separate download.
+        sibling = _multilingual_sibling(whisper_model)
+        if sibling:
+            log.info("== Downloading multilingual model '%s' ==", sibling)
+            try:
+                models.download_whisper_model(sibling, force=force, progress_cb=progress_cb)
+            except Exception as exc:
+                log.warning("Could not download multilingual model '%s' (%s).",
+                            sibling, exc)
         if not skip_llm:
             log.info("== Downloading LLM model '%s' ==", llm_model)
             try:

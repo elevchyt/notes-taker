@@ -14,14 +14,18 @@
     "capture_system": true,
     "mic_device": null,
     "system_device": null,
-    "chunk_seconds": 30
+    "chunk_seconds": 6
   },
   "transcription": {
     "threads": 0,
     "translate": false
   },
   "storage": {
-    "keep_audio": false
+    "keep_audio": true
   },
-  "auto_summarize_on_stop": true
+  "sharing": {
+    "pastebin_api_key": ""
+  },
+  "auto_summarize_on_stop": true,
+  "start_on_login": false
 }

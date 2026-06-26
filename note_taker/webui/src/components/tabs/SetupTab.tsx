@@ -139,14 +139,6 @@ export function SetupTab({ store }: { store: AppStore }) {
             </Button>
             <Button
               size="lg"
-              variant="secondary"
-              onClick={() => install(true)}
-              disabled={busy}
-            >
-              Binaries only
-            </Button>
-            <Button
-              size="lg"
               variant="outline"
               onClick={openInstall}
               className="ml-auto"

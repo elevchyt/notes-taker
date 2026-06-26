@@ -32,6 +32,31 @@ const LANGUAGES: { value: string; label: string }[] = [
 
 const BACKENDS = ["local", "claude", "opencode", "ollama"]
 
+/**
+ * Pick the Whisper model that matches the chosen language. English-only (".en")
+ * models can't transcribe other languages, so a non-English language switches to
+ * the multilingual sibling of the same size (e.g. "base.en" -> "base"); choosing
+ * English prefers the faster ".en" variant when one exists. Falls back to the
+ * current model if no suitable variant is available/downloaded list.
+ */
+function whisperModelForLanguage(
+  lang: string,
+  model: string,
+  available: string[],
+): string {
+  const has = (k: string) => available.includes(k)
+  if (lang === "en") {
+    if (!model.endsWith(".en") && has(`${model}.en`)) return `${model}.en`
+    return model
+  }
+  // Any non-English language (including auto-detect) needs a multilingual model.
+  if (model.endsWith(".en")) {
+    const sibling = model.slice(0, -3)
+    if (has(sibling)) return sibling
+  }
+  return model
+}
+
 export function SettingsTab({ store }: { store: AppStore }) {
   const { modelsVersion, progress } = store
   const [config, setConfig] = useState<AppConfig | null>(null)
@@ -115,7 +140,20 @@ export function SettingsTab({ store }: { store: AppStore }) {
           <Row label="Language" hint="Spoken language for transcription">
             <Select
               value={config.language}
-              onValueChange={(v) => update("language", v)}
+              onValueChange={(v) => {
+                update("language", v)
+                const next = whisperModelForLanguage(
+                  v,
+                  config.whisper_model,
+                  models.whisper.map((m) => m.key),
+                )
+                if (next !== config.whisper_model) {
+                  update("whisper_model", next)
+                  toast.info(
+                    `Whisper model switched to "${next}" to match the language.`,
+                  )
+                }
+              }}
             >
               <SelectTrigger className="w-[200px]">
                 <SelectValue />

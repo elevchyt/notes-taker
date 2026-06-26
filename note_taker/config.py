@@ -29,7 +29,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "mic_device": None,
         "system_device": None,
         # Seconds of audio per transcription chunk (lower = more real-time, more overhead).
-        "chunk_seconds": 30,
+        "chunk_seconds": 6,
     },
     "transcription": {
         # 0 = let whisper.cpp choose thread count.
@@ -38,8 +38,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "translate": False,
     },
     "storage": {
-        # Keep the raw mixed audio chunks after transcription.
-        "keep_audio": False,
+        # Keep the recorded audio (consolidated to a compact OGG) so it can be
+        # played back from a session. On by default.
+        "keep_audio": True,
     },
     "sharing": {
         # Pastebin developer API key (https://pastebin.com/doc_api). Required to

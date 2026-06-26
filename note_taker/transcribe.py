@@ -39,11 +39,17 @@ class WhisperTranscriber:
     @staticmethod
     def _effective_model(model_key: str, language: str) -> str:
         """If a non-English language is requested but an English-only model is
-        selected, transparently substitute a multilingual model."""
+        selected, transparently substitute a multilingual model. Prefer the
+        same-size sibling (e.g. ``base.en`` -> ``base``) so accuracy/speed stay
+        comparable; fall back to the default multilingual model otherwise."""
         spec = models.WHISPER_MODELS.get(model_key)
         non_english = language not in ("en", "", None)
         if spec and non_english and not spec.get("multilingual", False):
-            fallback = models.DEFAULT_MULTILINGUAL
+            sibling = model_key[:-3] if model_key.endswith(".en") else None
+            if sibling and models.WHISPER_MODELS.get(sibling, {}).get("multilingual"):
+                fallback = sibling
+            else:
+                fallback = models.DEFAULT_MULTILINGUAL
             log.warning("Model '%s' is English-only but language is '%s'; using '%s'.",
                         model_key, language, fallback)
             return fallback

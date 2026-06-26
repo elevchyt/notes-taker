@@ -69,8 +69,12 @@ export function RecordTab({
   const onStop = async () => {
     setPending(true)
     try {
-      await api.stopRecording()
-      toast.success("Recording stopped — summarizing")
+      const res = await api.stopRecording()
+      if (res.discarded) {
+        toast.info("Recording discarded — it was shorter than 6 seconds.")
+      } else {
+        toast.success("Recording stopped — summarizing")
+      }
     } catch (e) {
       toast.error(`Could not stop: ${(e as Error).message}`)
     } finally {

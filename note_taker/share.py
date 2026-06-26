@@ -25,7 +25,7 @@ class ShareError(RuntimeError):
 
 def share_to_pastebin(text: str, *, api_key: str, title: str = "",
                       private: int = 1, expire: str = "N",
-                      fmt: str = "markdown") -> dict:
+                      fmt: str = "text") -> dict:
     """Create a paste and return ``{"url", "raw_url", "key"}``.
 
     ``private``: 0=public, 1=unlisted (default), 2=private (needs a user key).
@@ -81,6 +81,8 @@ def _friendly(msg: str) -> str:
     low = (msg or "").lower()
     if "invalid api_dev_key" in low:
         return "Invalid Pastebin API key. Check it in Settings → Sharing."
+    if "api_paste_format" in low:
+        return "Pastebin rejected the paste format. Please try again."
     if "ip" in low and ("blocked" in low or "blacklist" in low):
         return "Your IP is temporarily blocked by Pastebin. Try again later."
     if "maximum number" in low or "limit" in low:
