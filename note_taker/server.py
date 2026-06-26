@@ -26,6 +26,7 @@ from .util import get_logger
 log = get_logger("note_taker.server")
 
 WEBUI_DIST = Path(__file__).resolve().parent / "webui" / "dist"
+REPO_URL = "https://github.com/elevchyt/note-taker"
 
 
 # ---------------------------------------------------------------------------
@@ -266,7 +267,9 @@ async def share_session_ep(name: str):
         return JSONResponse(
             {"ok": False, "error": "No notes to share yet — summarize the session first."},
             status_code=400)
-    text = s.summary_path.read_text(encoding="utf-8")
+    # Prepend the project link so a shared paste always points back to the app.
+    text = f"Generated with Note Taker — {REPO_URL}\n\n" \
+           f"{s.summary_path.read_text(encoding='utf-8')}"
     cfg = Config.load()
     api_key = cfg.get("sharing.pastebin_api_key", "") or ""
     title = s.read_meta().get("title") or s.dir.name

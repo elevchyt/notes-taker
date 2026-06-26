@@ -15,6 +15,11 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { useElapsed } from "@/hooks/useElapsed"
 import { progressLabel, useInstaller } from "@/hooks/useInstaller"
 import type { AppStore } from "@/hooks/useAppStore"
@@ -34,11 +39,36 @@ export function RecordTab({
   const [pending, setPending] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const controlRef = useRef<HTMLDivElement>(null)
+  const [controlH, setControlH] = useState<number | null>(null)
+  const [captureMic, setCaptureMic] = useState(true)
+  const [captureSystem, setCaptureSystem] = useState(true)
 
   // Auto-scroll the transcript as new lines arrive.
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
   }, [transcript.length])
+
+  // Whether mic/system capture are enabled in Settings (remounts on each visit
+  // to this tab, so it stays fresh after the user changes the setting).
+  useEffect(() => {
+    api
+      .config()
+      .then((c) => {
+        setCaptureMic(c.audio?.capture_mic ?? true)
+        setCaptureSystem(c.audio?.capture_system ?? true)
+      })
+      .catch(() => {})
+  }, [])
+
+  // Keep the Live transcript card just a bit taller than the control panel.
+  useEffect(() => {
+    const el = controlRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setControlH(el.offsetHeight))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   const onStart = async () => {
     if (!setup.ready) {
@@ -90,7 +120,7 @@ export function RecordTab({
   return (
     <div className="grid gap-5 lg:grid-cols-[340px_1fr] lg:items-start">
       {/* Control panel */}
-      <Card className="overflow-hidden">
+      <Card ref={controlRef} className="overflow-hidden">
         <CardContent className="flex flex-col items-center gap-6 p-8">
           <div className="relative">
             {running && (
@@ -136,11 +166,15 @@ export function RecordTab({
               icon={<Mic className="h-3 w-3" />}
               label="Microphone"
               active={micActive}
+              disabled={!captureMic}
+              disabledHint="Microphone capture is off. Turn it on in Settings → Audio → Capture microphone."
             />
             <SourceChip
               icon={<MonitorSpeaker className="h-3 w-3" />}
               label="System audio"
               active={sysActive}
+              disabled={!captureSystem}
+              disabledHint="System audio capture is off. Turn it on in Settings → Audio → Capture system audio."
             />
           </div>
 
@@ -193,8 +227,11 @@ export function RecordTab({
         </CardContent>
       </Card>
 
-      {/* Live transcript */}
-      <Card className="flex h-[600px] flex-col">
+      {/* Live transcript — kept just a bit taller than the control panel. */}
+      <Card
+        className="flex flex-col"
+        style={{ height: controlH != null ? controlH + 28 : 460 }}
+      >
         <div className="flex items-center justify-between border-b border-border/70 px-5 py-3">
           <div className="flex items-center gap-2 text-sm font-medium">
             <Radio
@@ -248,22 +285,37 @@ function SourceChip({
   icon,
   label,
   active,
+  disabled = false,
+  disabledHint,
 }: {
   icon: React.ReactNode
   label: string
   active: boolean
+  disabled?: boolean
+  disabledHint?: string
 }) {
-  return (
+  const chip = (
     <div
       className={cn(
         "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium",
-        active
-          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-          : "border-border bg-secondary/40 text-muted-foreground",
+        disabled
+          ? "cursor-help border-red-500/50 bg-red-500/10 text-red-400"
+          : active
+            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+            : "border-border bg-secondary/40 text-muted-foreground",
       )}
     >
       {icon}
       {label}
     </div>
   )
+  if (disabled && disabledHint) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{chip}</TooltipTrigger>
+        <TooltipContent className="max-w-[220px]">{disabledHint}</TooltipContent>
+      </Tooltip>
+    )
+  }
+  return chip
 }

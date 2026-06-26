@@ -48,7 +48,13 @@ SYSTEM_PROMPT = (
 
 def build_prompt(transcript: str, language: Optional[str], extra: str = "") -> str:
     lang = _language_clause(language)
-    extra_block = f"\n\nAdditional instructions: {extra.strip()}" if extra.strip() else ""
+    extra_block = (
+        "\n\nIMPORTANT — the user provided the following steering instructions. "
+        "Follow them closely and emphasize the themes they call out (while still "
+        "covering every required section):\n"
+        f"{extra.strip()}"
+        if extra.strip() else ""
+    )
     return (
         "Summarize the following meeting transcript. It was produced by automatic "
         "speech recognition and may contain recognition errors; infer the intended "

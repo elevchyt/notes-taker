@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import { Textarea } from "@/components/ui/textarea"
 import type { AppStore, ProgressState } from "@/hooks/useAppStore"
 import { api } from "@/lib/api"
 import type { AppConfig, ModelsResponse } from "@/lib/types"
@@ -130,6 +131,34 @@ export function SettingsTab({ store }: { store: AppStore }) {
           <Loader2 className="h-3 w-3 animate-spin" /> Saving…
         </div>
       )}
+
+      {/* System prompt */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">System prompt</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <Label className="text-sm">Summarization steering</Label>
+          <p className="text-xs text-muted-foreground">
+            Optional instructions added to every AI summary to steer it toward
+            what matters to you — e.g.{" "}
+            <span className="italic">
+              "Focus on budget problems and risks, and list every action item
+              with an owner."
+            </span>{" "}
+            Leave empty for a neutral, general-purpose summary.
+          </p>
+          <Textarea
+            value={config.summarizer.extra_instructions}
+            placeholder="e.g. Emphasize budget concerns, deadlines, and decisions that need follow-up."
+            rows={4}
+            onChange={(e) =>
+              update("summarizer.extra_instructions", e.target.value)
+            }
+            className="font-mono text-sm"
+          />
+        </CardContent>
+      </Card>
 
       {/* Transcription */}
       <Card>

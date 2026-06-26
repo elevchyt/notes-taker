@@ -53,6 +53,7 @@ export interface AppConfig {
   summarizer: {
     backend: string
     local_model: string
+    extra_instructions: string
   }
   audio: {
     capture_mic: boolean
