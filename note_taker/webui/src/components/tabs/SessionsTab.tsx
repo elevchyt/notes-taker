@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   FileText,
@@ -7,7 +8,9 @@ import {
   Layers,
   Loader2,
   RefreshCw,
+  Share2,
   Sparkles,
+  Volume2,
 } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
@@ -31,7 +34,13 @@ import type { SessionDetail, SessionListItem } from "@/lib/types"
 
 const BACKENDS = ["local", "claude", "opencode", "ollama"]
 
-export function SessionsTab({ store }: { store: AppStore }) {
+export function SessionsTab({
+  store,
+  goToSettings,
+}: {
+  store: AppStore
+  goToSettings: () => void
+}) {
   const { sessionsVersion, openSessionRequest, clearOpenSessionRequest } = store
   const [sessions, setSessions] = useState<SessionListItem[]>([])
   const [selected, setSelected] = useState<string | null>(null)
@@ -39,6 +48,18 @@ export function SessionsTab({ store }: { store: AppStore }) {
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [backend, setBackend] = useState("local")
   const [summarizing, setSummarizing] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  // null = not loaded yet; otherwise whether a Pastebin API key is configured.
+  const [hasShareKey, setHasShareKey] = useState<boolean | null>(null)
+
+  // Learn whether sharing is configured (the tab remounts on each visit, so this
+  // re-runs and stays fresh after the key is set in Settings).
+  useEffect(() => {
+    api
+      .config()
+      .then((c) => setHasShareKey(!!c.sharing?.pastebin_api_key))
+      .catch(() => setHasShareKey(false))
+  }, [])
 
   const loadSessions = useCallback(async () => {
     try {
@@ -98,6 +119,52 @@ export function SessionsTab({ store }: { store: AppStore }) {
       toast.error(`Summarize failed: ${(e as Error).message}`)
     } finally {
       setSummarizing(false)
+    }
+  }
+
+  const onShare = async () => {
+    if (!selected) return
+    if (!detail?.summary) {
+      toast.error("Nothing to share yet", {
+        description: "Summarize the session first, then share the notes.",
+      })
+      return
+    }
+    if (hasShareKey === false) {
+      toast.warning("Pastebin API key required", {
+        description: "Add your key in Settings → Sharing to share notes.",
+        action: { label: "Open Settings", onClick: () => goToSettings() },
+      })
+      return
+    }
+    setSharing(true)
+    try {
+      // Non-2xx responses (bad/empty key, rate limit…) throw with the backend's
+      // message, so the catch surfaces them as error toasts.
+      const res = await api.shareSession(selected)
+      const url = res.raw_url || res.url
+      if (url) {
+        let copied = false
+        try {
+          await navigator.clipboard.writeText(url)
+          copied = true
+        } catch {
+          /* clipboard may be unavailable; still show the link */
+        }
+        toast.success(
+          copied ? "Shared — link copied to clipboard" : "Shared to Pastebin",
+          {
+            description: url,
+            action: { label: "Open", onClick: () => window.open(url, "_blank") },
+          },
+        )
+      } else {
+        toast.success("Shared to Pastebin")
+      }
+    } catch (e) {
+      toast.error(`Share failed: ${(e as Error).message}`)
+    } finally {
+      setSharing(false)
     }
   }
 
@@ -220,6 +287,34 @@ export function SessionsTab({ store }: { store: AppStore }) {
                 {detail?.summary ? "Re-summarize" : "Summarize"}
               </Button>
 
+              <Button
+                variant={hasShareKey === false ? "outline" : "secondary"}
+                size="sm"
+                onClick={onShare}
+                disabled={sharing || !detail?.summary}
+                title={
+                  !detail?.summary
+                    ? "Summarize the session first"
+                    : hasShareKey === false
+                      ? "Add a Pastebin API key in Settings → Sharing to share"
+                      : "Share these notes to Pastebin"
+                }
+                className={cn(
+                  hasShareKey === false &&
+                    detail?.summary &&
+                    "border-amber-500/40 text-amber-300 hover:text-amber-200",
+                )}
+              >
+                {sharing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : hasShareKey === false ? (
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                ) : (
+                  <Share2 className="h-3.5 w-3.5" />
+                )}
+                Share
+              </Button>
+
               <Button variant="outline" size="sm" onClick={onOpenFolder}>
                 <FolderOpen className="h-3.5 w-3.5" />
                 Open folder
@@ -231,7 +326,26 @@ export function SessionsTab({ store }: { store: AppStore }) {
                 <Loader2 className="h-5 w-5 animate-spin" />
               </div>
             ) : (
-              <Tabs defaultValue="notes" className="flex flex-1 flex-col p-4">
+              <>
+                {detail?.has_audio && (
+                  <div className="px-4 pt-4">
+                    <div className="rounded-lg border border-border/60 bg-background/30 p-3">
+                      <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                        <Volume2 className="h-3.5 w-3.5" /> Recording
+                      </div>
+                      <audio
+                        controls
+                        preload="metadata"
+                        className="h-10 w-full"
+                        src={api.audioUrl(detail.name)}
+                      />
+                    </div>
+                  </div>
+                )}
+                <Tabs
+                  defaultValue="notes"
+                  className="flex flex-1 flex-col p-4"
+                >
                 <TabsList className="self-start">
                   <TabsTrigger value="notes">
                     <Sparkles className="h-3.5 w-3.5" /> Notes
@@ -283,7 +397,8 @@ export function SessionsTab({ store }: { store: AppStore }) {
                     )}
                   </ScrollArea>
                 </TabsContent>
-              </Tabs>
+                </Tabs>
+              </>
             )}
           </>
         )}

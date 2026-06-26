@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import {
   AlertCircle,
   CheckCircle2,
@@ -18,41 +18,18 @@ import { Progress } from "@/components/ui/progress"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import type { AppStore } from "@/hooks/useAppStore"
+import { progressLabel, useInstaller } from "@/hooks/useInstaller"
 import { api } from "@/lib/api"
 import { cn, formatBytes } from "@/lib/utils"
 
 export function SetupTab({ store }: { store: AppStore }) {
-  const { setup, progress, logs, refreshSetup } = store
-  const [installing, setInstalling] = useState(false)
+  const { setup, logs, refreshSetup } = store
+  const { install, busy, active } = useInstaller(store)
 
   useEffect(() => {
     void refreshSetup()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  const setupProgress = progress["setup"]
-  // Any model:* download currently in flight.
-  const activeModel = Object.entries(progress).find(
-    ([k, p]) => k.startsWith("model:") && !p.done,
-  )?.[1]
-  const active = setupProgress && !setupProgress.done ? setupProgress : activeModel
-
-  const install = async (skipLlm: boolean) => {
-    setInstalling(true)
-    try {
-      const res = await api.installSetup(skipLlm)
-      if (res.ok) {
-        toast.success("Setup complete")
-      } else {
-        toast.error(`Setup failed: ${res.error ?? "unknown error"}`)
-      }
-      await refreshSetup()
-    } catch (e) {
-      toast.error(`Setup failed: ${(e as Error).message}`)
-    } finally {
-      setInstalling(false)
-    }
-  }
 
   const openInstall = async () => {
     try {
@@ -61,8 +38,6 @@ export function SetupTab({ store }: { store: AppStore }) {
       toast.error(`Could not open folder: ${(e as Error).message}`)
     }
   }
-
-  const busy = installing || !!active
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -123,9 +98,7 @@ export function SetupTab({ store }: { store: AppStore }) {
             <div className="flex items-center justify-between text-sm">
               <span className="flex items-center gap-2 font-medium">
                 <HardDriveDownload className="h-4 w-4 text-primary" />
-                {active.task === "setup"
-                  ? "Installing engine & models"
-                  : `Downloading ${active.task.replace("model:", "")}`}
+                {progressLabel(active)}
               </span>
               <span className="font-mono tabular-nums text-primary">
                 {active.pct >= 0 ? `${active.pct}%` : "working…"}
@@ -162,7 +135,7 @@ export function SetupTab({ store }: { store: AppStore }) {
               className="gap-2"
             >
               <Download className="h-4 w-4" />
-              Download everything
+              Download Dependencies
             </Button>
             <Button
               size="lg"

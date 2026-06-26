@@ -6,7 +6,10 @@ just runs the server (optionally opening a browser tab).
 """
 from __future__ import annotations
 
+import os
+import shutil
 import socket
+import subprocess
 import threading
 import time
 import urllib.request
@@ -16,6 +19,56 @@ from . import paths
 from .util import get_logger
 
 log = get_logger("note_taker.desktop")
+
+# Chromium-family browsers that support `--app=` window mode (a dedicated,
+# frameless window without tabs/address bar), in preference order. Used on Linux
+# so the browser-served UI still looks like a standalone app.
+_APP_BROWSERS = (
+    "google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
+    "brave-browser", "microsoft-edge", "microsoft-edge-stable",
+)
+
+
+def _open_app_window(url: str) -> bool:
+    """Open `url` in a Chromium-family browser's ``--app`` mode: a dedicated,
+    frameless window (no tabs/address bar) that looks like a standalone app.
+
+    Returns False if no suitable browser is found (so the caller can fall back to
+    a normal browser tab). Override the browser with ``NOTE_TAKER_BROWSER``.
+    """
+    candidates = []
+    override = os.environ.get("NOTE_TAKER_BROWSER")
+    if override:
+        candidates.append(override)
+    candidates.extend(_APP_BROWSERS)
+
+    # A dedicated, lightweight browser profile: Chrome reuses the *last* window
+    # geometry of a profile, so with the user's normal profile --window-size is
+    # usually ignored. An app-specific profile makes the 1280x720 (16:9) size
+    # stick and keeps the app window separate from the user's browsing.
+    args_extra = [f"--app={url}", "--new-window", "--window-size=1280,720"]
+    try:
+        profile_dir = paths.DATA / "browser-profile"
+        profile_dir.mkdir(parents=True, exist_ok=True)
+        args_extra.append(f"--user-data-dir={profile_dir}")
+    except Exception:
+        pass  # fall back to the default profile (size may not be honored)
+
+    for name in candidates:
+        exe = name if os.path.isabs(name) else shutil.which(name)
+        if not exe or not os.path.exists(exe):
+            continue
+        try:
+            subprocess.Popen(
+                [exe, *args_extra],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            log.info("Opened Note Taker in an app window via %s", exe)
+            return True
+        except Exception as exc:
+            log.warning("Could not launch %s in app mode (%s).", exe, exc)
+    return False
 
 
 def _free_port() -> int:
@@ -56,7 +109,10 @@ def serve(port: int | None = None, open_browser: bool = False) -> None:
     if open_browser:
         def opener():
             if _wait_health(port):
-                webbrowser.open(url)
+                # Prefer a dedicated app window (Chromium --app); fall back to a
+                # normal browser tab if no Chromium-family browser is available.
+                if not _open_app_window(url):
+                    webbrowser.open(url)
         threading.Thread(target=opener, daemon=True).start()
     log.info("Serving Note Taker at %s", url)
     server.run()

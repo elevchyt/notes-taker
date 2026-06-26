@@ -41,6 +41,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # Keep the raw mixed audio chunks after transcription.
         "keep_audio": False,
     },
+    "sharing": {
+        # Pastebin developer API key (https://pastebin.com/doc_api). Required to
+        # share a session's notes. Empty = sharing is disabled.
+        "pastebin_api_key": "",
+    },
     # Summarize automatically when a recording session stops.
     "auto_summarize_on_stop": True,
     # Launch Note Taker automatically when you log in.

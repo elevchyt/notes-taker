@@ -44,6 +44,7 @@ $ico = Join-Path $Dir 'assets\note-taker.ico'
     --add-data "$dist;note_taker/webui/dist" `
     --collect-all soundcard `
     --collect-all soxr `
+    --collect-all soundfile `
     --collect-all uvicorn `
     --collect-all websockets `
     --collect-all anyio `
@@ -66,7 +67,7 @@ if (Test-Path (Join-Path $Dir 'dist\NoteTaker.exe')) {
     Write-Host '================================================================' -ForegroundColor Green
     Write-Host 'Built: dist\NoteTaker.exe' -ForegroundColor Green
     Write-Host 'Move it wherever you like and double-click it. On first run, open' -ForegroundColor Green
-    Write-Host 'the Setup tab and click "Download everything".' -ForegroundColor Green
+    Write-Host 'the Setup tab and click "Download Dependencies".' -ForegroundColor Green
     Write-Host '================================================================' -ForegroundColor Green
 } else {
     Write-Error 'Build did not produce dist\NoteTaker.exe — see the PyInstaller output above.'

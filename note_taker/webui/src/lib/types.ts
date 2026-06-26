@@ -26,6 +26,15 @@ export interface SessionDetail {
   meta: Record<string, unknown>
   transcript: string
   summary: string
+  has_audio: boolean
+}
+
+export interface ShareResponse {
+  ok: boolean
+  url?: string
+  raw_url?: string
+  key?: string
+  error?: string
 }
 
 export interface AppConfig {
@@ -42,6 +51,9 @@ export interface AppConfig {
   }
   storage: {
     keep_audio: boolean
+  }
+  sharing: {
+    pastebin_api_key: string
   }
   auto_summarize_on_stop: boolean
   start_on_login: boolean

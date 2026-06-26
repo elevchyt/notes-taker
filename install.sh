@@ -50,6 +50,10 @@ echo "[4/4] Creating launcher and menu entry..."
 cat > "$DIR/note-taker" <<'LAUNCH'
 #!/usr/bin/env bash
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# note_taker isn't pip-installed into the venv (it's a source tree), so it's only
+# importable when DIR is on the path. From a terminal cwd happens to be DIR, but
+# a .desktop / menu launch starts in $HOME, so set PYTHONPATH explicitly.
+export PYTHONPATH="$DIR${PYTHONPATH:+:$PYTHONPATH}"
 if [ $# -eq 0 ]; then
   exec "$DIR/.venv/bin/python" -m note_taker serve --browser
 else

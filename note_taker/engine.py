@@ -138,6 +138,16 @@ class Engine:
         if self.on_state:
             self.on_state(False)
 
+        # Collapse the kept WAV chunks into one compact OGG (and drop the raw
+        # chunks) so saved recordings are ~1/15th the size.
+        if session and bool(self.config.get("storage.keep_audio", False)):
+            try:
+                ogg = session.consolidate_audio()
+                if ogg:
+                    log.info("Saved compact recording: %s", ogg.name)
+            except Exception as exc:
+                log.error("Could not consolidate audio: %s", exc)
+
         do_summary = (self.config.get("auto_summarize_on_stop", True)
                       if summarize is None else summarize)
         if session and do_summary:

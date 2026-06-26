@@ -7,6 +7,7 @@ import type {
   SessionDetail,
   SessionListItem,
   SetupStatus,
+  ShareResponse,
 } from "./types"
 
 export class ApiError extends Error {
@@ -69,6 +70,13 @@ export const api = {
       `/api/sessions/${encodeURIComponent(name)}/summarize`,
       { method: "POST", body: JSON.stringify(backend ? { backend } : {}) },
     ),
+  /** URL for the session's combined recording (served with Range support). */
+  audioUrl: (name: string) =>
+    `/api/sessions/${encodeURIComponent(name)}/audio`,
+  shareSession: (name: string) =>
+    request<ShareResponse>(`/api/sessions/${encodeURIComponent(name)}/share`, {
+      method: "POST",
+    }),
 
   config: () => request<AppConfig>("/api/config"),
   patchConfig: (updates: Record<string, unknown>) =>
@@ -94,5 +102,12 @@ export const api = {
     request<{ ok: boolean; error?: string }>("/api/open-folder", {
       method: "POST",
       body: JSON.stringify({ which, ...(name ? { name } : {}) }),
+    }),
+  /** Open an http(s) URL in the system browser (the app runs in a Chrome
+   *  --app window, so links must be handed to the OS opener). */
+  openExternal: (url: string) =>
+    request<{ ok: boolean; error?: string }>("/api/open-external", {
+      method: "POST",
+      body: JSON.stringify({ url }),
     }),
 }

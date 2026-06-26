@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import paths, models, deps
@@ -222,7 +222,49 @@ async def get_session(name: str):
         "meta": s.read_meta(),
         "transcript": s.read_transcript(),
         "summary": s.summary_path.read_text(encoding="utf-8") if s.summary_path.exists() else "",
+        "has_audio": s.has_audio(),
     }
+
+
+@app.get("/api/sessions/{name}/audio")
+async def get_session_audio(name: str):
+    s = resolve_session(name)
+    if not s:
+        return JSONResponse({"error": "not found"}, status_code=404)
+    # Building the combined WAV can touch many files; keep the event loop free.
+    path = await asyncio.to_thread(s.build_combined_audio)
+    if not path or not path.exists():
+        return JSONResponse({"error": "no audio for this session"}, status_code=404)
+    media = "audio/ogg" if path.suffix == ".ogg" else "audio/wav"
+    # FileResponse honors HTTP Range requests, so the player can seek.
+    return FileResponse(str(path), media_type=media,
+                        filename=f"{s.dir.name}{path.suffix}")
+
+
+@app.post("/api/sessions/{name}/share")
+async def share_session_ep(name: str):
+    s = resolve_session(name)
+    if not s:
+        return JSONResponse({"error": "not found"}, status_code=404)
+    if not s.summary_path.exists():
+        return JSONResponse(
+            {"ok": False, "error": "No notes to share yet — summarize the session first."},
+            status_code=400)
+    text = s.summary_path.read_text(encoding="utf-8")
+    cfg = Config.load()
+    api_key = cfg.get("sharing.pastebin_api_key", "") or ""
+    title = s.read_meta().get("title") or s.dir.name
+
+    from .share import ShareError, share_to_pastebin
+    try:
+        res = await asyncio.to_thread(share_to_pastebin, text, api_key=api_key,
+                                      title=title)
+        return {"ok": True, **res}
+    except ShareError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    except Exception as exc:
+        log.error("Share to Pastebin failed: %s", exc)
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=500)
 
 
 @app.post("/api/sessions/{name}/summarize")
@@ -379,6 +421,27 @@ async def open_folder(body: dict | None = None):
             subprocess.Popen(["open", str(target)])
         else:
             subprocess.Popen(["xdg-open", str(target)])
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=500)
+    return {"ok": True}
+
+
+@app.post("/api/open-external")
+async def open_external(body: dict | None = None):
+    """Open an http(s) URL in the system's default browser. The UI runs inside a
+    Chrome --app window, so links must be handed to the OS opener to land in a
+    normal browser tab instead of navigating the app window."""
+    url = (body or {}).get("url", "")
+    if not isinstance(url, str) or not url.startswith(("http://", "https://")):
+        return JSONResponse({"ok": False, "error": "invalid url"}, status_code=400)
+    import os, subprocess, sys
+    try:
+        if os.name == "nt":
+            os.startfile(url)  # type: ignore[attr-defined]
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", url])
+        else:
+            subprocess.Popen(["xdg-open", url])
     except Exception as exc:
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=500)
     return {"ok": True}

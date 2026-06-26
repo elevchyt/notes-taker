@@ -1,7 +1,7 @@
 # Note Taker
 
-A **local-only** AI meeting note taker for Windows. It captures your meeting
-audio (your microphone **and** the other participants via system-audio
+A **local-only** AI meeting note taker for **Windows and Linux**. It captures your
+meeting audio (your microphone **and** the other participants via system-audio
 loopback), transcribes it with [whisper.cpp](https://github.com/ggml-org/whisper.cpp),
 and writes a clean Markdown summary with a **local LLM** via
 [llama.cpp](https://github.com/ggml-org/llama.cpp). Everything runs on your
@@ -31,12 +31,17 @@ machine and every transcript and summary is stored inside the install folder.
   from the CLI).
 - 🖥️ **Modern UI** — React + Tailwind + shadcn/ui in a native window, with a
   live transcript, session browser, settings, and **download progress bars**.
+- 🔊 **Play back recordings** — optionally keep the audio and replay it from the
+  Sessions tab; saved as a compact **OGG** file (≈1/15th the size of WAV).
+- 🔗 **Share notes** — one-click export a session's summary to **Pastebin** (raw
+  link), once you add a free API key.
 
 ## Requirements
 
 - **Windows 10/11 (x64)** — native window via Edge WebView2 (preinstalled), or
-- **Linux (x64)** — Linux Mint / Ubuntu and derivatives; the UI opens in your
-  browser (system audio uses the PulseAudio/PipeWire monitor source).
+- **Linux (x64)** — Linux Mint / Ubuntu and derivatives; the UI opens in a
+  dedicated **Chrome app window** (or a browser tab). System audio uses the
+  PulseAudio/PipeWire monitor source.
 - **Python 3.9+** on PATH (only for the source install / building from source).
 - ~3–6 GB of disk for the binaries + default models.
 
@@ -52,10 +57,11 @@ bash install.sh
 ```
 
 It creates a virtualenv, installs the deps, and adds a "Note Taker" entry to your
-application menu. Launch it from the menu (or `./note-taker`) — it opens in your
-browser. On first launch, open the **Setup** tab and click **"Download
-everything"**. Prebuilt Linux whisper.cpp/llama.cpp binaries are fetched
-automatically (no compiling needed).
+application menu. Launch it from the menu (or `./note-taker`) — it opens in a
+**dedicated app window** (Chrome `--app`, falling back to a browser tab). On
+first launch, open the **Setup** tab and click **"Download Dependencies"**.
+Prebuilt Linux whisper.cpp/llama.cpp binaries are fetched automatically (no
+compiling needed).
 
 ## Install (Windows)
 
@@ -80,7 +86,7 @@ The install step is intentionally small and fast — it only:
 
 **The engine binaries and models are downloaded from inside the app**, not
 during install. On first launch the app opens on the **Setup** tab — click
-**“⬇ Download everything”** to fetch whisper.cpp + llama.cpp and the default
+**“⬇ Download Dependencies”** to fetch whisper.cpp + llama.cpp and the default
 model (`base.en`, ~142 MB) + the local summarizer LLM. Downloads are
 **resumable**, so a slow or interrupted transfer continues where it left off,
 and you can watch live progress in the app.
@@ -120,7 +126,7 @@ and all libraries bundled in. Move it anywhere and double-click it; no install,
 no venv, no Python required on the target machine.
 
 On first launch it opens on the **Setup** tab — click **“⬇ Download
-everything”** and it fetches the whisper.cpp + llama.cpp binaries and the models
+Dependencies”** and it fetches the whisper.cpp + llama.cpp binaries and the models
 into a `data/` folder **next to the exe** (transcripts and summaries are stored
 there too). The binaries and models are downloaded rather than bundled because
 they are hundreds of MB to several GB — far too large to embed in an exe.
@@ -181,11 +187,12 @@ native Edge WebView2 window (via pywebview). It has:
 - **Record** — a big **Start/Stop** button, an elapsed timer, and the **live
   transcript** streaming in as each chunk is recognized.
 - **Sessions** — browse past meetings; view the transcript and the generated
-  **notes**, re-summarize with any backend, or open the folder.
+  **notes**, **play back the recording** (if kept), **share** the notes to
+  Pastebin, re-summarize with any backend, or open the folder.
 - **Settings** — pick **Language**, **Whisper model**, **Summarizer** backend,
-  **Local LLM**, audio sources, and chunk size; download models in-app; and a
-  **Start on login** toggle to launch automatically when you sign in.
-- **Setup** — dependency status and a **“⬇ Download everything”** button that
+  **Local LLM**, audio sources, and chunk size; download models in-app; set a
+  **Pastebin API key** for sharing; and a **Start on login** toggle.
+- **Setup** — dependency status and a **“⬇ Download Dependencies”** button that
   fetches the engine + models with a live **progress bar** and activity log.
 
 When you press **Stop**, the transcript is finalized and the summary is
@@ -218,7 +225,7 @@ note-taker/
          ├─ transcript.txt      # full timestamped transcript
          ├─ summary.md          # generated meeting notes
          ├─ metadata.json
-         └─ audio/              # raw chunks (only if storage.keep_audio = true)
+         └─ recording.ogg       # the meeting audio (only if storage.keep_audio = true)
 ```
 
 Transcripts and summaries live in the install folder and are **git-ignored** so
@@ -255,6 +262,15 @@ note-taker.cmd config set summarizer.backend claude
 note-taker.cmd summarize latest --backend claude   # one-off override
 ```
 
+## Sharing notes
+
+Share a session's notes as a Pastebin link. Add a free **Pastebin developer API
+key** (from <https://pastebin.com/doc_api>) under **Settings → Sharing**, then
+click **Share** on any summarized session — it creates an *unlisted* paste and
+copies the **raw** link (`pastebin.com/raw/…`) to your clipboard. Without a key
+the Share button warns you and points to Settings. The summary text is the only
+thing sent; nothing else leaves your machine.
+
 ## Configuration
 
 `note-taker.cmd config show` prints the current config. Key settings:
@@ -272,6 +288,7 @@ note-taker.cmd summarize latest --backend claude   # one-off override
     "chunk_seconds": 30              // transcription granularity
   },
   "storage": { "keep_audio": false },
+  "sharing": { "pastebin_api_key": "" },
   "auto_summarize_on_stop": true
 }
 ```

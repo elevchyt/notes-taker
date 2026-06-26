@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Check, Download, Loader2 } from "lucide-react"
+import { Check, Download, Eye, EyeOff, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
@@ -37,6 +37,7 @@ export function SettingsTab({ store }: { store: AppStore }) {
   const [config, setConfig] = useState<AppConfig | null>(null)
   const [models, setModels] = useState<ModelsResponse | null>(null)
   const [saving, setSaving] = useState(false)
+  const [showKey, setShowKey] = useState(false)
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingRef = useRef<Record<string, unknown>>({})
@@ -280,13 +281,85 @@ export function SettingsTab({ store }: { store: AppStore }) {
         <CardContent>
           <Row
             label="Keep audio files"
-            hint="Retain recorded audio after transcription"
+            hint="Retain recorded audio so you can play it back from a session"
           >
             <Switch
               checked={config.storage.keep_audio}
               onCheckedChange={(v) => update("storage.keep_audio", v)}
             />
           </Row>
+        </CardContent>
+      </Card>
+
+      {/* Sharing */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Sharing</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <Label className="text-sm">Pastebin API key</Label>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Needed to share a session's notes. Get a free developer key at{" "}
+                <a
+                  href="https://pastebin.com/doc_api"
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => {
+                    // Running inside a Chrome --app window: hand the URL to the
+                    // OS so it opens in a real browser tab, not the app window.
+                    e.preventDefault()
+                    api
+                      .openExternal("https://pastebin.com/doc_api")
+                      .catch((err) =>
+                        toast.error(
+                          `Could not open link: ${(err as Error).message}`,
+                        ),
+                      )
+                  }}
+                  className="cursor-pointer text-primary underline-offset-2 hover:underline"
+                >
+                  pastebin.com/doc_api
+                </a>{" "}
+                (the "Your Unique Developer API Key" value).
+              </p>
+            </div>
+            {config.sharing.pastebin_api_key ? (
+              <Badge variant="success" className="shrink-0 gap-1">
+                <Check className="h-3 w-3" /> Key set
+              </Badge>
+            ) : (
+              <Badge variant="secondary" className="shrink-0">
+                Not set
+              </Badge>
+            )}
+          </div>
+          <div className="relative">
+            <Input
+              type={showKey ? "text" : "password"}
+              value={config.sharing.pastebin_api_key}
+              placeholder="Paste your Pastebin developer API key"
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) =>
+                update("sharing.pastebin_api_key", e.target.value)
+              }
+              className="pr-10 font-mono text-sm"
+            />
+            <button
+              type="button"
+              onClick={() => setShowKey((v) => !v)}
+              aria-label={showKey ? "Hide API key" : "Show API key"}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              {showKey ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </button>
+          </div>
         </CardContent>
       </Card>
 

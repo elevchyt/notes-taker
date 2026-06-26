@@ -63,7 +63,7 @@ export default function App() {
               <RecordTab store={store} goToSetup={() => setTab("setup")} />
             </TabsContent>
             <TabsContent value="sessions">
-              <SessionsTab store={store} />
+              <SessionsTab store={store} goToSettings={() => setTab("settings")} />
             </TabsContent>
             <TabsContent value="settings">
               <SettingsTab store={store} />

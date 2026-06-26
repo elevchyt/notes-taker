@@ -1,15 +1,25 @@
 import { useEffect, useRef, useState } from "react"
-import { Loader2, Mic, MonitorSpeaker, Radio, Square } from "lucide-react"
+import {
+  Download,
+  HardDriveDownload,
+  Loader2,
+  Mic,
+  MonitorSpeaker,
+  Radio,
+  Square,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Progress } from "@/components/ui/progress"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useElapsed } from "@/hooks/useElapsed"
+import { progressLabel, useInstaller } from "@/hooks/useInstaller"
 import type { AppStore } from "@/hooks/useAppStore"
 import { api, ApiError } from "@/lib/api"
-import { cn, formatElapsed } from "@/lib/utils"
+import { cn, formatBytes, formatElapsed } from "@/lib/utils"
 
 export function RecordTab({
   store,
@@ -19,6 +29,7 @@ export function RecordTab({
   goToSetup: () => void
 }) {
   const { state, setup, transcript } = store
+  const { install, busy: installBusy, active } = useInstaller(store)
   const elapsed = useElapsed(state.elapsed, state.running)
   const [pending, setPending] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -84,7 +95,7 @@ export function RecordTab({
             <Button
               size="xl"
               onClick={running ? onStop : onStart}
-              disabled={pending}
+              disabled={pending || (!running && !setup.ready)}
               variant={running ? "destructive" : "default"}
               className={cn(
                 "relative h-28 w-28 rounded-full text-base shadow-xl transition-all",
@@ -108,7 +119,11 @@ export function RecordTab({
               {formatElapsed(elapsed)}
             </div>
             <div className="mt-1 text-sm text-muted-foreground">
-              {running ? "Recording in progress" : "Ready to record"}
+              {running
+                ? "Recording in progress"
+                : setup.ready
+                  ? "Ready to record"
+                  : "Dependencies required"}
             </div>
           </div>
 
@@ -126,8 +141,49 @@ export function RecordTab({
           </div>
 
           {!setup.ready && (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-center text-xs text-amber-300">
-              Engine not installed yet — visit Setup to download it.
+            <div className="w-full space-y-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
+              <p className="text-center text-xs text-amber-300">
+                Recording is disabled until the engine and models are
+                downloaded.
+              </p>
+              {active ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="flex items-center gap-1.5 font-medium text-amber-200">
+                      <HardDriveDownload className="h-3.5 w-3.5" />
+                      {progressLabel(active)}
+                    </span>
+                    <span className="font-mono tabular-nums text-amber-200">
+                      {active.pct >= 0 ? `${active.pct}%` : "working…"}
+                    </span>
+                  </div>
+                  <Progress
+                    value={active.pct >= 0 ? active.pct : 0}
+                    indeterminate={active.pct < 0}
+                  />
+                  {active.total > 0 && (
+                    <div className="text-right text-[11px] text-muted-foreground tabular-nums">
+                      {formatBytes(active.read)} / {formatBytes(active.total)}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <Button
+                  className="w-full gap-2"
+                  onClick={() => install(false)}
+                  disabled={installBusy}
+                >
+                  <Download className="h-4 w-4" />
+                  Download Dependencies
+                </Button>
+              )}
+              <button
+                type="button"
+                onClick={goToSetup}
+                className="block w-full text-center text-[11px] text-muted-foreground underline-offset-2 hover:underline"
+              >
+                More options in Setup
+              </button>
             </div>
           )}
         </CardContent>
