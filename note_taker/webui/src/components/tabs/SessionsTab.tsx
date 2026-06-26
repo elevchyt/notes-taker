@@ -408,11 +408,11 @@ export function SessionsTab({
                 )}
                 <Tabs
                   defaultValue="notes"
-                  className="flex flex-1 flex-col p-4"
+                  className="flex min-h-0 flex-1 flex-col p-4"
                 >
                 <TabsList className="self-start">
                   <TabsTrigger value="notes">
-                    <Sparkles className="h-3.5 w-3.5" /> Notes
+                    <Sparkles className="h-3.5 w-3.5" /> Summary
                   </TabsTrigger>
                   <TabsTrigger value="transcript">
                     <FileText className="h-3.5 w-3.5" /> Transcript

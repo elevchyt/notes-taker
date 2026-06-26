@@ -88,7 +88,7 @@ export function RecordTab({
   const sysActive = sources.some((s) => /system|loopback|speaker/i.test(s))
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
+    <div className="grid gap-5 lg:grid-cols-[340px_1fr] lg:items-start">
       {/* Control panel */}
       <Card className="overflow-hidden">
         <CardContent className="flex flex-col items-center gap-6 p-8">
@@ -194,7 +194,7 @@ export function RecordTab({
       </Card>
 
       {/* Live transcript */}
-      <Card className="flex min-h-[420px] flex-col">
+      <Card className="flex h-[600px] flex-col">
         <div className="flex items-center justify-between border-b border-border/70 px-5 py-3">
           <div className="flex items-center gap-2 text-sm font-medium">
             <Radio
@@ -212,7 +212,7 @@ export function RecordTab({
             </Badge>
           )}
         </div>
-        <ScrollArea ref={scrollRef} className="flex-1">
+        <ScrollArea ref={scrollRef} className="min-h-0 flex-1">
           <div className="space-y-2 p-5">
             {transcript.length === 0 ? (
               <div className="flex h-72 flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">

@@ -46,11 +46,21 @@ def _open_app_window(url: str) -> bool:
     # geometry of a profile, so with the user's normal profile --window-size is
     # usually ignored. An app-specific profile makes the 1280x720 (16:9) size
     # stick and keeps the app window separate from the user's browsing.
-    args_extra = [f"--app={url}", "--new-window", "--window-size=1280,720"]
+    # --no-first-run / --no-default-browser-check: skip Chrome's first-run nags.
+    # --password-store=basic: don't touch the system keyring (gnome-keyring /
+    #   kwallet), which on Linux pops an "unlock keyring" dialog over the app.
+    args_extra = [
+        f"--app={url}", "--new-window", "--window-size=1280,720",
+        "--no-first-run", "--no-default-browser-check",
+        "--password-store=basic",
+    ]
     try:
         profile_dir = paths.DATA / "browser-profile"
         profile_dir.mkdir(parents=True, exist_ok=True)
         args_extra.append(f"--user-data-dir={profile_dir}")
+        # Disable the password manager / "Save password?" bubble and autofill so
+        # the app window doesn't nag (it's a local app, not a website to log in to).
+        _harden_chrome_profile(profile_dir)
     except Exception:
         pass  # fall back to the default profile (size may not be honored)
 
@@ -69,6 +79,43 @@ def _open_app_window(url: str) -> bool:
         except Exception as exc:
             log.warning("Could not launch %s in app mode (%s).", exe, exc)
     return False
+
+
+def _deep_update(dst: dict, src: dict) -> None:
+    for k, v in src.items():
+        if isinstance(v, dict) and isinstance(dst.get(k), dict):
+            _deep_update(dst[k], v)
+        else:
+            dst[k] = v
+
+
+def _harden_chrome_profile(profile_dir) -> None:
+    """Turn off Chrome's password manager / autofill prompts for the app profile.
+
+    Merges the settings into ``<profile>/Default/Preferences`` so existing state
+    (e.g. the app window's saved geometry) is preserved. Chrome reads these at
+    startup, so the "Save password?" bubble and password manager stay disabled.
+    """
+    import json
+    try:
+        default_dir = profile_dir / "Default"
+        default_dir.mkdir(parents=True, exist_ok=True)
+        prefs_path = default_dir / "Preferences"
+        try:
+            prefs = json.loads(prefs_path.read_text(encoding="utf-8"))
+            if not isinstance(prefs, dict):
+                prefs = {}
+        except (OSError, ValueError):
+            prefs = {}
+        _deep_update(prefs, {
+            "credentials_enable_service": False,
+            "credentials_enable_autosignin": False,
+            "profile": {"password_manager_enabled": False},
+            "autofill": {"credit_card_enabled": False, "profile_enabled": False},
+        })
+        prefs_path.write_text(json.dumps(prefs), encoding="utf-8")
+    except Exception as exc:
+        log.warning("Could not harden Chrome profile prefs (%s).", exc)
 
 
 def _free_port() -> int:
