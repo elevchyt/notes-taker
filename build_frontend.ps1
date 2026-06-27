@@ -1,11 +1,11 @@
-# Build the React frontend into note_taker/webui/dist (committed so installs/exe
-# need no Node). Run after changing anything under note_taker/webui/.
+# Build the React frontend into notes_taker/webui/dist (committed so installs/exe
+# need no Node). Run after changing anything under notes_taker/webui/.
 $ErrorActionPreference = 'Stop'
 $Dir = Split-Path -Parent $MyInvocation.MyCommand.Definition
-$web = Join-Path $Dir 'note_taker\webui'
+$web = Join-Path $Dir 'notes_taker\webui'
 
 if (-not (Test-Path (Join-Path $web 'package.json'))) {
-    Write-Error "note_taker/webui not found (frontend not scaffolded)."; exit 1
+    Write-Error "notes_taker/webui not found (frontend not scaffolded)."; exit 1
 }
 
 Push-Location $web
@@ -22,4 +22,4 @@ try {
 } finally {
     Pop-Location
 }
-Write-Host 'Frontend built -> note_taker/webui/dist' -ForegroundColor Green
+Write-Host 'Frontend built -> notes_taker/webui/dist' -ForegroundColor Green

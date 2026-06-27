@@ -1,4 +1,4 @@
-# Runtime dependencies for Note Taker.
+# Runtime dependencies for NotesTaker.
 # Installed into the local .venv by install.py (these are NOT used by the
 # installer's own bootstrap downloads, which rely only on the stdlib).
 

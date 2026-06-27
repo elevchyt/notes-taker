@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the app icon: assets/note-taker.ico (+ a .png preview).
+"""Generate the app icon: assets/notes-taker.ico (+ a .png preview).
 
 A white microphone on a green gradient rounded square. Run it with any Python
 that has Pillow installed:
@@ -61,8 +61,8 @@ def main() -> int:
     img = _gradient_background()
     _draw_microphone(img)
 
-    png = ASSETS / "note-taker.png"
-    ico = ASSETS / "note-taker.ico"
+    png = ASSETS / "notes-taker.png"
+    ico = ASSETS / "notes-taker.ico"
     img.save(png)
     img.save(ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48),
                          (64, 64), (128, 128), (256, 256)])

@@ -1,4 +1,4 @@
-# Note Taker
+# NotesTaker
 
 A **local-only** AI meeting note taker for **Windows and Linux**. It captures your
 mic **and** the other participants (system-audio loopback), transcribes with
@@ -23,13 +23,13 @@ and in-app model downloads with progress bars.
 
 ## Install
 
-Grab the latest build from the [releases page](https://github.com/elevchyt/note-taker/releases):
+Grab the latest build from the [releases page](https://github.com/elevchyt/notes-taker/releases):
 
-- **Windows 10/11 (x64):** download **`NoteTakerSetup.exe`** and run it — a
+- **Windows 10/11 (x64):** download **`NotesTakerSetup.exe`** and run it — a
   per-user install (no admin) with Start Menu / Desktop shortcuts and an uninstaller.
-- **Linux (Mint / Ubuntu, x64):** download **`note-taker-linux.tar.gz`**, then:
+- **Linux (Mint / Ubuntu, x64):** download **`notes-taker-linux.tar.gz`**, then:
   ```bash
-  tar -xzf note-taker-linux.tar.gz && cd note-taker && bash install.sh
+  tar -xzf notes-taker-linux.tar.gz && cd notes-taker && bash install.sh
   ```
 
 On first launch, open the **Setup** tab and click **“⬇ Download Dependencies”** to
@@ -37,14 +37,14 @@ fetch the whisper.cpp + llama.cpp binaries and the default models (~3–6 GB tot
 Downloads are resumable. Needs **Python 3.9+** only when building from source.
 
 > Building from source? `build_installer.ps1` (Windows installer),
-> `build_exe.ps1` (single `NoteTaker.exe`), or `build_linux_package.sh` (Linux tarball).
+> `build_exe.ps1` (single `NotesTaker.exe`), or `build_linux_package.sh` (Linux tarball).
 
 ## Usage
 
-Launch from the **Note Taker** shortcut, or from a terminal:
+Launch from the **NotesTaker** shortcut, or from a terminal:
 
-- **Desktop app:** `note-taker.cmd` (Windows) / `./note-taker` (Linux)
-- **CLI:** `note-taker.cmd start` · `status` · `stop` · `sessions` · `summarize latest`
+- **Desktop app:** `notes-taker.cmd` (Windows) / `./notes-taker` (Linux)
+- **CLI:** `notes-taker.cmd start` · `status` · `stop` · `sessions` · `summarize latest`
 
 Press **Start** to record and **Stop** to finish — the transcript is finalized and
 summarized automatically. Pick the language, Whisper model, and summarizer backend

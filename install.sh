@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Note Taker installer for Linux (target: Linux Mint / Ubuntu and derivatives).
+# NotesTaker installer for Linux (target: Linux Mint / Ubuntu and derivatives).
 #
 #   bash install.sh
 #
@@ -12,7 +12,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
 echo "=================================================="
-echo " Note Taker installer (Linux)"
+echo " NotesTaker installer (Linux)"
 echo "=================================================="
 
 # 1. Find Python 3.9+
@@ -43,44 +43,44 @@ echo "[2/4] Installing Python dependencies..."
 
 # 4. Prepare config + data folders (no downloads here)
 echo "[3/4] Preparing config and data folders..."
-PYTHONPATH="$DIR" "$VPY" -c "from note_taker import deps; deps.prepare()"
+PYTHONPATH="$DIR" "$VPY" -c "from notes_taker import deps; deps.prepare()"
 
 # 5. Launcher script + application menu entry
 echo "[4/4] Creating launcher and menu entry..."
-cat > "$DIR/note-taker" <<'LAUNCH'
+cat > "$DIR/notes-taker" <<'LAUNCH'
 #!/usr/bin/env bash
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# note_taker isn't pip-installed into the venv (it's a source tree), so it's only
+# notes_taker isn't pip-installed into the venv (it's a source tree), so it's only
 # importable when DIR is on the path. From a terminal cwd happens to be DIR, but
 # a .desktop / menu launch starts in $HOME, so set PYTHONPATH explicitly.
 export PYTHONPATH="$DIR${PYTHONPATH:+:$PYTHONPATH}"
 if [ $# -eq 0 ]; then
-  exec "$DIR/.venv/bin/python" -m note_taker serve --browser
+  exec "$DIR/.venv/bin/python" -m notes_taker serve --browser
 else
-  exec "$DIR/.venv/bin/python" -m note_taker "$@"
+  exec "$DIR/.venv/bin/python" -m notes_taker "$@"
 fi
 LAUNCH
-chmod +x "$DIR/note-taker"
+chmod +x "$DIR/notes-taker"
 
 APPS="$HOME/.local/share/applications"
 mkdir -p "$APPS"
-cat > "$APPS/note-taker.desktop" <<EOF
+cat > "$APPS/notes-taker.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Note Taker
+Name=NotesTaker
 Comment=Local AI meeting note taker
-Exec=$DIR/note-taker
-Icon=$DIR/assets/note-taker.png
+Exec=$DIR/notes-taker
+Icon=$DIR/assets/notes-taker.png
 Terminal=false
 Categories=AudioVideo;Utility;
 EOF
 
 echo
 echo "=================================================="
-echo " Note Taker is installed."
+echo " NotesTaker is installed."
 echo "=================================================="
-echo "Launch it from your application menu (search 'Note Taker'),"
-echo "or run:  $DIR/note-taker"
+echo "Launch it from your application menu (search 'NotesTaker'),"
+echo "or run:  $DIR/notes-taker"
 echo
 echo "It opens in your browser. On first launch open the SETUP tab"
 echo "and click \"Download everything\" to fetch the engine + models."

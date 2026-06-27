@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-shot installer for Note Taker.
+"""One-shot installer for NotesTaker.
 
 Run with any Python 3.9+:
 
@@ -27,7 +27,7 @@ import venv
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))  # make the note_taker package importable
+sys.path.insert(0, str(ROOT))  # make the notes_taker package importable
 
 
 def _venv_python(venv_dir: Path) -> Path:
@@ -69,11 +69,11 @@ def create_shortcuts(venv_dir: Path) -> None:
         " (Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs'));"
         "foreach ($d in $targets) {"
         "  if (-not (Test-Path $d)) { continue }"
-        "  $lnk = $w.CreateShortcut((Join-Path $d 'Note Taker.lnk'));"
+        "  $lnk = $w.CreateShortcut((Join-Path $d 'NotesTaker.lnk'));"
         f"  $lnk.TargetPath = '{target}';"
-        "  $lnk.Arguments = '-m note_taker desktop';"
+        "  $lnk.Arguments = '-m notes_taker desktop';"
         f"  $lnk.WorkingDirectory = '{ROOT}';"
-        f"  $ico = '{ROOT / 'assets' / 'note-taker.ico'}';"
+        f"  $ico = '{ROOT / 'assets' / 'notes-taker.ico'}';"
         "  if (Test-Path $ico) { $lnk.IconLocation = $ico };"
         "  $lnk.Description = 'Local AI meeting note taker';"
         "  $lnk.Save();"
@@ -82,14 +82,14 @@ def create_shortcuts(venv_dir: Path) -> None:
     try:
         subprocess.check_call(["powershell", "-NoProfile", "-NonInteractive",
                                "-Command", ps])
-        print("[+] Created Desktop and Start Menu shortcuts: 'Note Taker'.")
+        print("[+] Created Desktop and Start Menu shortcuts: 'NotesTaker'.")
     except Exception as exc:
         print(f"[!] Could not create shortcuts ({exc}). You can still launch via "
-              "'Note Taker.vbs' in this folder.")
+              "'NotesTaker.vbs' in this folder.")
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Install Note Taker and its dependencies.")
+    parser = argparse.ArgumentParser(description="Install NotesTaker and its dependencies.")
     parser.add_argument("--whisper-model", default="base.en",
                         help="Whisper model to download (default: base.en, ~142 MB). "
                              "Use 'small'/'medium' for higher accuracy, 'tiny.en' for speed.")
@@ -122,7 +122,7 @@ def main() -> int:
     # Prepare folders + default config only. The engine binaries and model files
     # are downloaded from *inside the app* (Setup tab) after installation, so the
     # install step stays small and fast.
-    from note_taker import deps  # noqa: E402
+    from notes_taker import deps  # noqa: E402
     print("[3/4] Preparing data folders and default config...")
     deps.prepare(whisper_model=args.whisper_model, llm_model=args.llm_model)
 
@@ -134,7 +134,7 @@ def main() -> int:
         print("[4/4] Skipping downloads - you'll grab them inside the app.")
 
     print("\n" + "=" * 64)
-    print("Note Taker is installed.")
+    print("NotesTaker is installed.")
     print("=" * 64)
     if not args.download_models:
         print("On first launch, open the SETUP tab and click")
@@ -142,14 +142,14 @@ def main() -> int:
         print("-" * 64)
     if os.name == "nt":
         print("Launch the app:")
-        print("    - Double-click the 'Note Taker' Desktop shortcut, or")
-        print("    - Double-click 'Note Taker.vbs' in this folder.")
+        print("    - Double-click the 'NotesTaker' Desktop shortcut, or")
+        print("    - Double-click 'NotesTaker.vbs' in this folder.")
         print("Or from a terminal:")
-        print("    note-taker.cmd            (desktop app)")
-        print("    note-taker.cmd doctor     (status check)")
+        print("    notes-taker.cmd            (desktop app)")
+        print("    notes-taker.cmd doctor     (status check)")
     else:
         print("Launch the app:")
-        print(f"    {_venv_python(venv_dir)} -m note_taker")
+        print(f"    {_venv_python(venv_dir)} -m notes_taker")
     return 0
 
 

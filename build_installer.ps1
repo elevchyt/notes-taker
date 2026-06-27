@@ -1,13 +1,13 @@
-# Build the Windows installer (installer\Output\NoteTakerSetup.exe) with Inno Setup.
-# Builds NoteTaker.exe first if it's missing.
+# Build the Windows installer (installer\Output\NotesTakerSetup.exe) with Inno Setup.
+# Builds NotesTaker.exe first if it's missing.
 #
 #   powershell -ExecutionPolicy Bypass -File build_installer.ps1
 $ErrorActionPreference = 'Stop'
 $Dir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 
 # 1. Ensure the app exe exists.
-if (-not (Test-Path (Join-Path $Dir 'dist\NoteTaker.exe'))) {
-    Write-Host 'NoteTaker.exe not found - building it first...' -ForegroundColor Cyan
+if (-not (Test-Path (Join-Path $Dir 'dist\NotesTaker.exe'))) {
+    Write-Host 'NotesTaker.exe not found - building it first...' -ForegroundColor Cyan
     & (Join-Path $Dir 'build_exe.ps1')
 }
 
@@ -27,9 +27,9 @@ if (-not $iscc) {
 
 # 3. Compile.
 Write-Host "Compiling installer with $iscc ..." -ForegroundColor Cyan
-& $iscc (Join-Path $Dir 'installer\note-taker.iss')
+& $iscc (Join-Path $Dir 'installer\notes-taker.iss')
 
-$out = Join-Path $Dir 'installer\Output\NoteTakerSetup.exe'
+$out = Join-Path $Dir 'installer\Output\NotesTakerSetup.exe'
 if (Test-Path $out) {
     $mb = (Get-Item $out).Length / 1MB
     Write-Host ''

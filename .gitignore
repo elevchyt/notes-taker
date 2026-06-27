@@ -1,4 +1,4 @@
-# --- Note Taker: never commit private meeting data or huge binaries ---
+# --- NotesTaker: never commit private meeting data or huge binaries ---
 
 # Python virtual environment
 .venv/
@@ -10,7 +10,7 @@ __pycache__/
 .eggs/
 
 # PyInstaller / build output (anchored to repo root so the committed frontend
-# build at note_taker/webui/dist is NOT swept up by a generic dist/ rule)
+# build at notes_taker/webui/dist is NOT swept up by a generic dist/ rule)
 /build/
 /dist/
 *.spec
@@ -22,7 +22,7 @@ installer/Output/
 dist-linux/
 
 # Generated Linux launcher (created by install.sh)
-/note-taker
+/notes-taker
 
 # Runtime data lives in the install folder but must stay local & private.
 # Transcripts and summaries can contain sensitive meeting content.
@@ -35,11 +35,11 @@ data/browser-profile/
 # Local, machine-specific config (keep config.example.json tracked)
 config.json
 
-# Frontend: node_modules is huge; the built note_taker/webui/dist IS committed
+# Frontend: node_modules is huge; the built notes_taker/webui/dist IS committed
 # so the Python install and the exe need no Node toolchain.
-note_taker/webui/node_modules/
-note_taker/webui/.vite/
-note_taker/webui/*.tsbuildinfo
+notes_taker/webui/node_modules/
+notes_taker/webui/.vite/
+notes_taker/webui/*.tsbuildinfo
 
 # OS / editor noise
 .DS_Store

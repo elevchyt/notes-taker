@@ -1,4 +1,4 @@
-# Note Taker bootstrap installer for Windows.
+# NotesTaker bootstrap installer for Windows.
 # Usage:  powershell -ExecutionPolicy Bypass -File install.ps1 [-- <install.py args>]
 $ErrorActionPreference = 'Stop'
 
