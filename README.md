@@ -69,6 +69,36 @@ in **Settings**.
 Sessions are stored under `data/sessions/<timestamp>/` (transcript, summary, metadata,
 and optionally the recording) and are git-ignored.
 
+## Built with
+
+**AI engine (local inference):**
+- [whisper.cpp](https://github.com/ggml-org/whisper.cpp) — speech-to-text transcription
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) — local LLM summarization via the
+  OpenAI-compatible `llama-server`, running a GGUF model (default **Qwen3.5-4B**)
+
+**Backend (Python 3.9+):**
+- [FastAPI](https://fastapi.tiangolo.com/) + [Uvicorn](https://www.uvicorn.org/) — HTTP API
+  and a WebSocket that streams the live transcript
+- [soundcard](https://github.com/bastibe/SoundCard) — mic + system-audio (WASAPI loopback) capture
+- [NumPy](https://numpy.org/) — chunk mixing, [soxr](https://github.com/dofuuz/python-soxr) —
+  16 kHz resampling, [soundfile](https://github.com/bastibe/python-soundfile) — OGG/Vorbis recordings
+
+**Desktop shell:**
+- [pywebview](https://pywebview.flowrl.com/) + Edge WebView2 (Windows); a Chromium `--app`
+  window or the default browser (macOS & Linux)
+
+**Frontend:**
+- [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/), built with
+  [Vite](https://vite.dev/)
+- [shadcn/ui](https://ui.shadcn.com/) on [Radix UI](https://www.radix-ui.com/) +
+  [Tailwind CSS](https://tailwindcss.com/), [lucide](https://lucide.dev/) icons,
+  [react-markdown](https://github.com/remarkjs/react-markdown) for rendered summaries
+
+**Packaging:**
+- [PyInstaller](https://pyinstaller.org/) (single-file exe) +
+  [Inno Setup](https://jrsoftware.org/isinfo.php) (Windows installer);
+  [Homebrew](https://brew.sh/) for the macOS engine binaries
+
 ## Privacy
 
 Everything is local. Audio, transcripts, and summaries never leave your machine
