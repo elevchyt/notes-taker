@@ -1,10 +1,11 @@
 """Start-on-login management.
 
 Windows: an HKCU ...\\CurrentVersion\\Run registry value.
+macOS:   a ~/Library/LaunchAgents/<label>.plist LaunchAgent.
 Linux:   a ~/.config/autostart/notes-taker.desktop entry.
 
 The launch command adapts to how NotesTaker is running (frozen exe, Windows
-source via the silent VBS launcher, or a Linux venv launcher).
+source via the silent VBS launcher, or a macOS/Linux venv launcher).
 """
 from __future__ import annotations
 
@@ -69,6 +70,53 @@ def _win_is() -> bool:
         winreg.CloseKey(key)
 
 
+# --- macOS -----------------------------------------------------------------
+_MACOS_LABEL = "com.notestaker.autostart"
+
+
+def _macos_file() -> Path:
+    return Path.home() / "Library" / "LaunchAgents" / f"{_MACOS_LABEL}.plist"
+
+
+def _xml_escape(text: str) -> str:
+    return (text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+def _macos_set(enabled: bool) -> None:
+    f = _macos_file()
+    if enabled:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        # _launch_command() returns a ready-to-run, shell-quoted command line, so
+        # run it through `/bin/sh -c` rather than trying to split it into argv.
+        cmd = _xml_escape(_launch_command())
+        f.write_text(
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+            '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+            '<plist version="1.0">\n'
+            "<dict>\n"
+            f"  <key>Label</key><string>{_MACOS_LABEL}</string>\n"
+            "  <key>ProgramArguments</key>\n"
+            "  <array>\n"
+            "    <string>/bin/sh</string>\n"
+            "    <string>-c</string>\n"
+            f"    <string>{cmd}</string>\n"
+            "  </array>\n"
+            "  <key>RunAtLoad</key><true/>\n"
+            "</dict>\n"
+            "</plist>\n",
+            encoding="utf-8")
+    else:
+        try:
+            f.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def _macos_is() -> bool:
+    return _macos_file().exists()
+
+
 # --- Linux -----------------------------------------------------------------
 def _linux_file() -> Path:
     return Path.home() / ".config" / "autostart" / "notes-taker.desktop"
@@ -104,10 +152,16 @@ def _linux_is() -> bool:
 def set_enabled(enabled: bool) -> None:
     if os.name == "nt":
         _win_set(enabled)
+    elif sys.platform == "darwin":
+        _macos_set(enabled)
     else:
         _linux_set(enabled)
     log.info("Start-on-login %s", "enabled" if enabled else "disabled")
 
 
 def is_enabled() -> bool:
-    return _win_is() if os.name == "nt" else _linux_is()
+    if os.name == "nt":
+        return _win_is()
+    if sys.platform == "darwin":
+        return _macos_is()
+    return _linux_is()

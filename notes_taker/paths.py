@@ -7,8 +7,15 @@ required: transcripts + summaries are stored in the installation folder.
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 from pathlib import Path
+
+# macOS has no prebuilt whisper.cpp CLI in the upstream releases (only an
+# xcframework), so on macOS the engine binaries come from Homebrew. Homebrew
+# links them into one of these prefixes (Apple Silicon / Intel), which a GUI app
+# launched from Finder may not have on PATH.
+_MAC_BIN_PREFIXES = ("/opt/homebrew/bin", "/usr/local/bin")
 
 
 def install_root() -> Path:
@@ -76,20 +83,41 @@ def _exe(name: str) -> str:
     return name + (".exe" if os.name == "nt" else "")
 
 
+def _mac_bin(names) -> Path | None:
+    """macOS only: find a Homebrew/PATH-installed binary by name. Checks PATH
+    first, then the standard Homebrew prefixes (a Finder-launched app often has a
+    minimal PATH that omits them)."""
+    if sys.platform != "darwin":
+        return None
+    for name in names:
+        found = shutil.which(name)
+        if found:
+            return Path(found)
+    for prefix in _MAC_BIN_PREFIXES:
+        for name in names:
+            cand = Path(prefix) / name
+            if cand.is_file():
+                return cand
+    return None
+
+
 def whisper_exe() -> Path | None:
-    """Locate the whisper.cpp CLI (newer ``whisper-cli`` or legacy ``main``)."""
+    """Locate the whisper.cpp CLI (newer ``whisper-cli`` or legacy ``main``).
+
+    On macOS the binary is provided by Homebrew (``brew install whisper-cpp``),
+    so fall back to PATH / the Homebrew prefixes when it's not under data/bin."""
     for name in ("whisper-cli", "main", "whisper"):
         for p in WHISPER_BIN_DIR.rglob(_exe(name)):
             if p.is_file():
                 return p
-    return None
+    return _mac_bin(("whisper-cli", "whisper-cpp", "whisper"))
 
 
 def llama_server_exe() -> Path | None:
     for p in LLAMA_BIN_DIR.rglob(_exe("llama-server")):
         if p.is_file():
             return p
-    return None
+    return _mac_bin(("llama-server",))
 
 
 def llama_cli_exe() -> Path | None:
@@ -97,7 +125,7 @@ def llama_cli_exe() -> Path | None:
         for p in LLAMA_BIN_DIR.rglob(_exe(name)):
             if p.is_file():
                 return p
-    return None
+    return _mac_bin(("llama-cli",))
 
 
 def venv_python() -> Path:

@@ -9,6 +9,7 @@ between two independent live streams while keeping intra-chunk drift negligible.
 """
 from __future__ import annotations
 
+import sys
 import threading
 import wave
 from pathlib import Path
@@ -22,6 +23,22 @@ log = get_logger("notes_taker.audio")
 
 TARGET_RATE = 16000          # whisper.cpp expects 16 kHz mono
 CAPTURE_RATE = 48000         # request from devices; WASAPI shared-mode converts
+
+_IS_MAC = sys.platform == "darwin"
+
+# macOS has no built-in system-audio loopback (unlike Windows WASAPI loopback or
+# the Linux PulseAudio monitor source). The standard workaround is a virtual
+# audio device that routes system output back as a normal input; we capture that
+# input. These name fragments identify the common virtual devices.
+_MAC_LOOPBACK_HINTS = (
+    "blackhole", "loopback", "soundflower", "aggregate", "multi-output",
+    "multi output", "vb-cable", "vb-audio", "ishowu",
+)
+
+
+def _is_virtual_loopback(name: str) -> bool:
+    low = (name or "").lower()
+    return any(h in low for h in _MAC_LOOPBACK_HINTS)
 
 
 def _require_soundcard():
@@ -65,9 +82,20 @@ def list_devices() -> dict:
     """Return available microphones, speakers, and loopback inputs."""
     sc = _require_soundcard()
     mics = [{"name": m.name, "channels": m.channels} for m in sc.all_microphones()]
-    loopbacks = [{"name": m.name, "channels": m.channels}
-                 for m in sc.all_microphones(include_loopback=True)
-                 if getattr(m, "isloopback", False)]
+    if _IS_MAC:
+        # No native loopback on macOS: a virtual audio device (BlackHole, etc.)
+        # shows up as a normal input, so surface those as the system-audio
+        # capture candidates. ``include_loopback=True`` is unsupported here and
+        # would raise, so don't call it.
+        loopbacks = [m for m in mics if _is_virtual_loopback(m["name"])]
+    else:
+        try:
+            loopbacks = [{"name": m.name, "channels": m.channels}
+                         for m in sc.all_microphones(include_loopback=True)
+                         if getattr(m, "isloopback", False)]
+        except Exception as exc:
+            log.warning("Loopback device enumeration failed: %s", exc)
+            loopbacks = []
     speakers = [{"name": s.name} for s in sc.all_speakers()]
     return {
         "default_microphone": sc.default_microphone().name,
@@ -114,6 +142,21 @@ class AudioCapture:
 
     def _resolve_loopback(self):
         sc = _require_soundcard()
+        if _IS_MAC:
+            # macOS captures system audio from a virtual loopback *input*
+            # (BlackHole et al.), not a WASAPI/monitor loopback. The user must
+            # install one and route output to it. If none is configured/found we
+            # raise; start() catches this and records mic-only.
+            if self.system_device:
+                return sc.get_microphone(self.system_device, include_loopback=False)
+            for m in sc.all_microphones():
+                if _is_virtual_loopback(m.name):
+                    return m
+            raise RuntimeError(
+                "no system-audio loopback device found. Install BlackHole "
+                "(https://existential.audio/blackhole), route system output to "
+                "it (e.g. via a Multi-Output Device), and select it under "
+                "Settings")
         if self.system_device:
             return sc.get_microphone(self.system_device, include_loopback=True)
         # Loopback "microphone" for the default speaker.

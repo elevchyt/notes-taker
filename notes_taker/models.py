@@ -13,6 +13,8 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -170,13 +172,60 @@ def _pick_asset(assets: list[dict], prefer: list[str], require: list[str],
     return candidates[0][2]
 
 
+# ---------------------------------------------------------------------------
+# macOS: engine binaries come from Homebrew. Upstream whisper.cpp ships no
+# runnable macOS CLI in its releases (only an xcframework), and the Homebrew
+# builds are correctly linked (dylib rpaths resolved), so this is the robust
+# path on macOS rather than guessing at a downloadable archive.
+# ---------------------------------------------------------------------------
+def _brew_path() -> Optional[str]:
+    """Locate the Homebrew executable on PATH or in the standard prefixes."""
+    found = shutil.which("brew")
+    if found:
+        return found
+    for cand in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew"):
+        if os.path.exists(cand):
+            return cand
+    return None
+
+
+def _brew_install(formula: str) -> None:
+    """Install (or no-op if present) a Homebrew formula. Raises with a clear,
+    actionable message if Homebrew is missing or the install fails."""
+    brew = _brew_path()
+    if not brew:
+        raise RuntimeError(
+            f"Homebrew is required to install '{formula}' on macOS but was not "
+            "found. Install Homebrew from https://brew.sh and then run "
+            f"'brew install {formula}'.")
+    log.info("Installing '%s' via Homebrew (this can take a few minutes)...", formula)
+    proc = subprocess.run([brew, "install", formula], capture_output=True, text=True)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip()[-500:]
+        raise RuntimeError(f"'brew install {formula}' failed: {detail}")
+
+
 def install_whisper_binary(*, repo: str = "ggml-org/whisper.cpp", tag: str = "latest",
                            force: bool = False, progress_cb=None) -> Path:
-    """Download + extract prebuilt whisper.cpp binaries (Windows zip / Linux tar)."""
+    """Provision the whisper.cpp CLI.
+
+    Windows/Linux: download + extract the prebuilt release binary (zip / tar).
+    macOS: install via Homebrew (``brew install whisper-cpp``), since upstream
+    publishes no runnable macOS CLI binary."""
     existing = paths.whisper_exe()
     if existing and not force:
         log.info("whisper.cpp already installed: %s", existing)
         return existing
+
+    if sys.platform == "darwin":
+        _brew_install("whisper-cpp")
+        exe = paths.whisper_exe()
+        if not exe:
+            raise RuntimeError(
+                "Installed 'whisper-cpp' via Homebrew but could not locate the "
+                "whisper-cli binary. Check 'brew --prefix whisper-cpp'.")
+        log.info("whisper.cpp ready (Homebrew): %s", exe)
+        return exe
 
     tag_name, assets = _release_assets(repo, tag)
     if os.name == "nt":
@@ -209,11 +258,25 @@ def install_whisper_binary(*, repo: str = "ggml-org/whisper.cpp", tag: str = "la
 
 def install_llama_binary(*, repo: str = "ggml-org/llama.cpp", tag: str = "latest",
                          force: bool = False, progress_cb=None) -> Path:
-    """Download + extract prebuilt llama.cpp CPU binaries (Windows zip / Linux tar)."""
+    """Provision the llama.cpp binaries.
+
+    Windows/Linux: download + extract the prebuilt CPU release (zip / tar).
+    macOS: install via Homebrew (``brew install llama.cpp``) so the binaries are
+    correctly linked against their dylibs."""
     existing = paths.llama_server_exe() or paths.llama_cli_exe()
     if existing and not force:
         log.info("llama.cpp already installed: %s", existing)
         return existing
+
+    if sys.platform == "darwin":
+        _brew_install("llama.cpp")
+        exe = paths.llama_server_exe() or paths.llama_cli_exe()
+        if not exe:
+            raise RuntimeError(
+                "Installed 'llama.cpp' via Homebrew but could not locate the "
+                "llama-server binary. Check 'brew --prefix llama.cpp'.")
+        log.info("llama.cpp ready (Homebrew): %s", exe)
+        return exe
 
     tag_name, assets = _release_assets(repo, tag)
     if os.name == "nt":

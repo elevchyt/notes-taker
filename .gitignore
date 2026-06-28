@@ -18,11 +18,13 @@ __pycache__/
 # Inno Setup installer output (release artifact, not committed)
 installer/Output/
 
-# Linux package output (release artifact)
+# Linux / macOS package output (release artifacts)
 dist-linux/
+dist-macos/
 
-# Generated Linux launcher (created by install.sh)
+# Generated launchers (created by install.sh / install_macos.sh)
 /notes-taker
+/NotesTaker.command
 
 # Runtime data lives in the install folder but must stay local & private.
 # Transcripts and summaries can contain sensitive meeting content.

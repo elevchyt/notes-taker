@@ -8,8 +8,9 @@ soxr>=0.3.7           # high-quality resampling to 16 kHz for whisper
 soundfile>=0.12      # encode kept recordings as compact OGG/Vorbis (libsndfile)
 
 # Web UI (React + shadcn frontend served by a local FastAPI backend). On Windows
-# it's shown in a native window via pywebview / Edge WebView2; on Linux the app
-# opens in the default browser (so no GTK/WebKit system deps are required).
+# it's shown in a native window via pywebview / Edge WebView2; on macOS and Linux
+# the app opens in a Chromium --app window (or the default browser), so no native
+# GUI system deps are required.
 fastapi>=0.110
 uvicorn[standard]>=0.29
 pywebview>=5.0 ; sys_platform == "win32"

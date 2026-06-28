@@ -10,6 +10,7 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 import urllib.request
@@ -28,6 +29,15 @@ _APP_BROWSERS = (
     "brave-browser", "microsoft-edge", "microsoft-edge-stable",
 )
 
+# macOS installs browsers as .app bundles that aren't on PATH, so reference the
+# executables inside them directly. Same `--app` window behavior as on Linux.
+_MAC_APP_BROWSERS = (
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+)
+
 
 def _open_app_window(url: str) -> bool:
     """Open `url` in a Chromium-family browser's ``--app`` mode: a dedicated,
@@ -41,6 +51,8 @@ def _open_app_window(url: str) -> bool:
     if override:
         candidates.append(override)
     candidates.extend(_APP_BROWSERS)
+    if sys.platform == "darwin":
+        candidates.extend(_MAC_APP_BROWSERS)
 
     # A dedicated, lightweight browser profile: Chrome reuses the *last* window
     # geometry of a profile, so with the user's normal profile --window-size is
