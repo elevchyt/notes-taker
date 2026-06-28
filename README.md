@@ -11,6 +11,8 @@ It runs as a desktop app (React + shadcn/ui in a native window, backed by a loca
 FastAPI server): one big Start/Stop button, a live transcript, a session browser,
 and in-app model downloads with progress bars.
 
+![NotesTaker demo](assets/demo.gif)
+
 ## Features
 
 - 🎙️ Captures **mic + system audio** mixed into one recording.

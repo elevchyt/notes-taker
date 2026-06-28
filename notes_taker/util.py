@@ -22,6 +22,14 @@ from typing import Iterable, Optional
 
 _LOG_CONFIGURED = False
 
+# On Windows, spawning a console-subsystem child (whisper.cpp, llama-server)
+# from our windowed app flashes a console window each time — once per
+# live-transcription chunk during recording, which is very distracting.
+# CREATE_NO_WINDOW runs them with no console at all. No-op on POSIX.
+NO_WINDOW_KWARGS: dict = (
+    {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+)
+
 
 def get_logger(name: str = "notes_taker") -> logging.Logger:
     global _LOG_CONFIGURED
@@ -251,4 +259,5 @@ def run(cmd, *, capture: bool = True, text: bool = True, input_text: Optional[st
         check=check,
         cwd=str(cwd) if cwd else None,
         env=env,
+        **NO_WINDOW_KWARGS,
     )
