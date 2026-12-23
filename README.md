@@ -66,9 +66,8 @@ Needs **Python 3.9+** only when building from source.
 
 The app runs the same engines as the desktop, on the phone itself: nothing is uploaded.
 
-- **First run:** open **Setup** and download the models, so use Wi-Fi. Phones with
-  8 GB of RAM or more get Qwen3.5-4B (3 GB in all); others get Qwen3.5-2B (1.5 GB), whose
-  notes are less accurate. Both use Whisper `small`. You can change either in Settings.
+- **First run:** on Wi-Fi, tap **Download models**. Phones with 8 GB of RAM or more get
+  Qwen3.5-4B (3 GB in all); others get Qwen3.5-2B (1.5 GB), whose notes are less accurate. Both use Whisper `small`. You can change either in Settings.
 - **Language:** pick it on the **Record** screen. Choosing Greek is more reliable than
   auto-detect.
 - **Screen off:** recording, transcription and notes carry on with the screen off or the
