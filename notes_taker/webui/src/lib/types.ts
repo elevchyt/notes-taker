@@ -152,7 +152,35 @@ export interface WsOpenSessionEvent {
   name: string
 }
 
+/** Replaces the live transcript, for a page that missed some of it (Android). */
+export interface WsTranscriptSyncEvent {
+  type: "transcript_sync"
+  lines: { text: string; ts: string }[]
+}
+
+/** The Android app's own updater. */
+export interface UpdateState {
+  phase:
+    | "idle"
+    | "checking"
+    | "none"
+    | "available"
+    | "downloading"
+    | "ready"
+    | "error"
+  current: string
+  version: string | null
+  percent: number
+  error: string | null
+}
+
+export interface WsUpdateEvent extends UpdateState {
+  type: "update"
+}
+
 export type WsEvent =
+  | WsTranscriptSyncEvent
+  | WsUpdateEvent
   | WsStateEvent
   | WsTranscriptEvent
   | WsProgressEvent

@@ -57,13 +57,59 @@ def _language_clause(language: Optional[str]) -> str:
     return LANG_NAMES.get(language, f"the language with ISO code '{language}'")
 
 
+def notes_language(transcript: str, setting: Optional[str]) -> Optional[str]:
+    """The language to write the notes in. A transcript that is mostly in Greek
+    letters is Greek, whatever the setting says: with "auto", small models drift
+    into English."""
+    letters = sum(c.isalpha() for c in transcript)
+    greek = sum("\u0370" <= c <= "\u03ff" or "\u1f00" <= c <= "\u1fff"
+                for c in transcript)
+    return "el" if letters and greek * 2 > letters else setting
+
+
 SYSTEM_PROMPT = (
     "You are an expert meeting-notes assistant. You produce clear, accurate, "
     "well-structured notes and never invent facts that are not in the transcript."
 )
 
 
+# Greek is asked for in Greek: given English instructions, small models answer with
+# English headings and miss decisions and tasks.
+SYSTEM_PROMPT_EL = (
+    "Είσαι έμπειρος βοηθός που κρατά πρακτικά συναντήσεων. Γράφεις σαφείς, "
+    "ακριβείς και καλά οργανωμένες σημειώσεις και δεν επινοείς ποτέ "
+    "στοιχεία που δεν υπάρχουν στο κείμενο."
+)
+PROMPT_EL = (
+    "Γράψε στα ελληνικά τις σημειώσεις της παρακάτω συνάντησης. Το "
+    "κείμενο προέρχεται από αυτόματη αναγνώριση ομιλίας και μπορεί να "
+    "έχει λάθη· κατάλαβε τι εννοεί ο ομιλητής όπου είναι λογικό, αλλά "
+    "μην επινοείς λεπτομέρειες.\n\n"
+    "Χρησιμοποίησε Markdown με ακριβώς αυτές τις ενότητες, με αυτή τη σειρά:\n\n"
+    "## Περίληψη\nΕπισκόπηση της συνάντησης σε 2-4 προτάσεις.\n\n"
+    "## Κύρια σημεία\nΛίστα με τα θέματα, τα στοιχεία και τους αριθμούς που "
+    "αναφέρθηκαν.\n\n"
+    "## Αποφάσεις\nΛίστα με όσα συμφωνήθηκαν ή αποφασίστηκαν. Αν δεν "
+    "αποφασίστηκε τίποτα, γράψε «Καμία».\n\n"
+    "## Ενέργειες\nΜία γραμμή «- [ ]» για κάθε εργασία που ανέλαβε κάποιος: τι "
+    "θα κάνει, ποιος και μέχρι πότε. Αν δεν υπάρχουν, γράψε «Καμία».\n\n"
+    "## Ανοιχτά ζητήματα\nΛίστα με όσα έμειναν αναπάντητα ή θα συζητηθούν "
+    "αργότερα. Αν δεν υπάρχουν, γράψε «Κανένα»."
+)
+
+
+def system_prompt(language: Optional[str]) -> str:
+    return SYSTEM_PROMPT_EL if language == "el" else SYSTEM_PROMPT
+
+
 def build_prompt(transcript: str, language: Optional[str], extra: str = "") -> str:
+    if language == "el":
+        steering = (
+            "\n\nΣΗΜΑΝΤΙΚΟ: ο χρήστης έδωσε τις παρακάτω οδηγίες. Ακολούθησέ τις πιστά, "
+            f"καλύπτοντας όμως όλες τις ενότητες:\n{extra.strip()}"
+            if extra.strip() else ""
+        )
+        return f"{PROMPT_EL}{steering}\n\n--- TRANSCRIPT ---\n{transcript.strip()}\n"
     lang = _language_clause(language)
     extra_block = (
         "\n\nIMPORTANT — the user provided the following steering instructions. "
@@ -155,10 +201,10 @@ class _LlamaServer:
             time.sleep(1.0)
         raise SummarizationError("llama-server did not become ready in time.")
 
-    def chat(self, prompt: str, *, max_tokens: int = 1400, temperature: float = 0.3) -> str:
+    def chat(self, prompt: str, *, system: str = SYSTEM_PROMPT, max_tokens: int = 1400, temperature: float = 0.3) -> str:
         payload = {
             "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": system},
                 {"role": "user", "content": prompt},
             ],
             "temperature": temperature,
@@ -188,7 +234,7 @@ def _summarize_local(transcript: str, language: str, llm_key: str, threads: int,
     model_path = models.llm_model_path(llm_key)
     prompt = build_prompt(transcript, language, extra)
     with _LlamaServer(model_path, threads=threads) as server:
-        return server.chat(prompt)
+        return server.chat(prompt, system=system_prompt(language))
 
 
 # ---------------------------------------------------------------------------
@@ -239,7 +285,7 @@ def summarize(transcript: str, config) -> str:
         raise SummarizationError("Transcript is empty; nothing to summarize.")
 
     backend = config.get("summarizer.backend", "local")
-    language = config.get("language", "en")
+    language = notes_language(transcript, config.get("language", "en"))
     extra = config.get("summarizer.extra_instructions", "") or ""
     threads = int(config.get("transcription.threads", 0) or 0)
     log.info("Summarizing transcript (%d chars) with backend '%s'", len(transcript), backend)

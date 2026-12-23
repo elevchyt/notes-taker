@@ -2,6 +2,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 
 import { api } from "@/lib/api"
+import { isAndroid } from "@/lib/native"
 import type { AppStore, ProgressState } from "@/hooks/useAppStore"
 
 export interface Installer {
@@ -54,6 +55,8 @@ export function useInstaller(store: AppStore): Installer {
 /** Human label for an active install/download progress task. */
 export function progressLabel(active: ProgressState): string {
   return active.task === "setup"
-    ? "Installing engine & models"
+    ? isAndroid
+      ? "Downloading models"
+      : "Installing engine & models"
     : `Downloading ${active.task.replace("model:", "")}`
 }

@@ -7,6 +7,7 @@ import type {
   AppStateData,
   LogLine,
   SetupStatus,
+  UpdateState,
   WsEvent,
   WsProgressEvent,
 } from "@/lib/types"
@@ -47,6 +48,8 @@ export interface AppStore {
   /** Active progress tasks keyed by task name. */
   progress: Record<string, ProgressState>
   logs: LogLine[]
+  /** The Android app's updater; null on the desktop. */
+  update: UpdateState | null
   /** Bumps whenever the backend says sessions changed. */
   sessionsVersion: number
   /** Bumps whenever models/setup changed. */
@@ -68,6 +71,7 @@ export function useAppStore(): AppStore {
   )
   const [progress, setProgress] = useState<Record<string, ProgressState>>({})
   const [logs, setLogs] = useState<LogLine[]>([])
+  const [update, setUpdate] = useState<UpdateState | null>(null)
   const [sessionsVersion, setSessionsVersion] = useState(0)
   const [modelsVersion, setModelsVersion] = useState(0)
   const [openSessionRequest, setOpenSessionRequest] = useState<string | null>(
@@ -95,6 +99,12 @@ export function useAppStore(): AppStore {
       }
       case "transcript":
         setTranscript((prev) => [...prev, { text: ev.text, ts: ev.ts }])
+        break
+      case "transcript_sync":
+        setTranscript(ev.lines)
+        break
+      case "update":
+        setUpdate(ev)
         break
       case "progress": {
         const p = ev as WsProgressEvent
@@ -183,6 +193,7 @@ export function useAppStore(): AppStore {
     transcript,
     progress,
     logs,
+    update,
     sessionsVersion,
     modelsVersion,
     openSessionRequest,

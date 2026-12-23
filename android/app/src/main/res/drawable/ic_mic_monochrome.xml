@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="384" android:viewportHeight="384">
+    <!-- make_icon.py's 256x256 drawing, centred in the adaptive icon's safe zone. -->
+    <group android:translateX="64" android:translateY="64">
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M128,50a27,27 0,0 1,27 27v46a27,27 0,0 1,-54 0v-46a27,27 0,0 1,27 -27z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="13"
+            android:pathData="M89,146a42,38 0,0 0,78 0" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="13" android:pathData="M128,170V204" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="14" android:strokeLineCap="round"
+            android:pathData="M102,208H154" />
+    </group>
+</vector>

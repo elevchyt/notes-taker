@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { isAndroid, nativeEvents } from "@/lib/native"
 import type { WsEvent } from "@/lib/types"
 
 const RECONNECT_MS = 1500
@@ -7,6 +8,7 @@ export type WsStatus = "connecting" | "open" | "closed"
 
 /**
  * Connects to the backend WebSocket at /ws with auto-reconnect.
+ * In the Android app the same events come from the native backend instead.
  * Inbound JSON events are passed to the (stable) `onEvent` callback.
  */
 export function useWebSocket(onEvent: (ev: WsEvent) => void): WsStatus {
@@ -15,6 +17,11 @@ export function useWebSocket(onEvent: (ev: WsEvent) => void): WsStatus {
   handlerRef.current = onEvent
 
   useEffect(() => {
+    if (isAndroid) {
+      setStatus("open")
+      return nativeEvents((ev) => handlerRef.current(ev))
+    }
+
     let ws: WebSocket | null = null
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
     let keepAlive: ReturnType<typeof setInterval> | null = null

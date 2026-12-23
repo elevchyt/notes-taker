@@ -1,0 +1,124 @@
+# Builds every download and publishes them together as one GitHub release.
+#
+#   1. Set the version in notes_taker/__init__.py, pyproject.toml, installer/notes-taker.iss and
+#      notes_taker/webui/package.json, and write release-notes/<tag>.md.
+#   2. git tag v1.3 && git push origin v1.3   (v1.3 is version 1.3.0)
+#
+# Run by hand from the Actions tab it builds the same files as artifacts and publishes nothing.
+#
+# The APK is signed with the key in these repository secrets. Android only accepts an update signed
+# with the same key as the installed app, so the key must never change:
+#   NT_KEYSTORE_BASE64    the .jks file, base64 (`base64 -w0 notestaker-release.jks`)
+#   NT_KEYSTORE_PASSWORD  its password
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag matches the version everywhere
+        run: |
+          v=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' notes_taker/__init__.py)
+          grep -q "^version = \"$v\"" pyproject.toml
+          grep -q "MyAppVersion \"$v\"" installer/notes-taker.iss
+          grep -q "\"version\": \"$v\"" notes_taker/webui/package.json
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "$GITHUB_REF_NAME" = "v$v" ] || [ "$GITHUB_REF_NAME.0" = "v$v" ] || { echo "::error::Tag $GITHUB_REF_NAME, but the version is $v"; exit 1; }
+            [ -f "release-notes/$GITHUB_REF_NAME.md" ] || { echo "::error::release-notes/$GITHUB_REF_NAME.md is missing"; exit 1; }
+          fi
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Install the NDK and CMake
+        run: |
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdk" --licenses > /dev/null || true
+          "$sdk" "ndk;29.0.14206865" "cmake;3.31.6" "platforms;android-37.0" > /dev/null
+      - name: The signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NT_KEYSTORE_BASE64 }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] || { echo "::error::The NT_KEYSTORE_BASE64 secret is not set"; exit 1; }
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "NT_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Test and build
+        working-directory: android
+        env:
+          NT_KEYSTORE_PASSWORD: ${{ secrets.NT_KEYSTORE_PASSWORD }}
+        run: ./gradlew --console=plain testDebugUnitTest assembleRelease checkNativeLibs
+      - name: Check the signature
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk NotesTaker-android.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs NotesTaker-android.apk
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: NotesTaker-android.apk
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      # build_exe.ps1 uses this environment if it is there, which pins the Python version.
+      - run: python -m venv .build-venv
+      - run: ./build_installer.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: installer/Output/NotesTakerSetup.exe
+          if-no-files-found: error
+
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash build_linux_package.sh && bash build_macos_package.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: |
+            dist-linux/notes-taker-linux.tar.gz
+            dist-macos/notes-taker-macos.tar.gz
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [android, windows, packages]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+      # All at once, so an app that checks for updates never sees a release without its file.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find out -type f
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "NotesTaker $GITHUB_REF_NAME" \
+            --notes-file "release-notes/$GITHUB_REF_NAME.md" \
+            $(find out -type f)

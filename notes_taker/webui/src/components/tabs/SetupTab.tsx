@@ -20,6 +20,7 @@ import { Separator } from "@/components/ui/separator"
 import type { AppStore } from "@/hooks/useAppStore"
 import { progressLabel, useInstaller } from "@/hooks/useInstaller"
 import { api } from "@/lib/api"
+import { isAndroid } from "@/lib/native"
 import { cn, formatBytes } from "@/lib/utils"
 
 export function SetupTab({ store }: { store: AppStore }) {
@@ -64,7 +65,7 @@ export function SetupTab({ store }: { store: AppStore }) {
           />
           <StatusRow
             icon={<Terminal className="h-4 w-4" />}
-            label="llama-server (local LLM)"
+            label={isAndroid ? "llama.cpp engine" : "llama-server (local LLM)"}
             ok={!!setup.llama_server_exe}
             detail={setup.llama_server_exe ?? "Not installed"}
           />
@@ -124,8 +125,9 @@ export function SetupTab({ store }: { store: AppStore }) {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Downloads the whisper.cpp engine, a local LLM (llama-server), and the
-            default models. Everything runs offline once installed.
+            {isAndroid
+              ? "Downloads the speech and language models chosen in Settings, 1.5 to 3 GB depending on your phone, so use Wi-Fi. After that everything runs on your phone, offline."
+              : "Downloads the whisper.cpp engine, a local LLM (llama-server), and the default models. Everything runs offline once installed."}
           </p>
           <div className="flex flex-wrap gap-3">
             <Button
@@ -135,17 +137,19 @@ export function SetupTab({ store }: { store: AppStore }) {
               className="gap-2"
             >
               <Download className="h-4 w-4" />
-              Download Dependencies
+              {isAndroid ? "Download models" : "Download Dependencies"}
             </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={openInstall}
-              className="ml-auto"
-            >
-              <FolderOpen className="h-4 w-4" />
-              Open install folder
-            </Button>
+            {!isAndroid && (
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={openInstall}
+                className="ml-auto"
+              >
+                <FolderOpen className="h-4 w-4" />
+                Open install folder
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>

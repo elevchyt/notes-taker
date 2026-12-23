@@ -5,4 +5,4 @@ models/util) before the runtime dependencies in requirements.txt are present,
 so nothing here may import numpy, soundcard, soxr, fastapi, etc. at module load.
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"

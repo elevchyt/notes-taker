@@ -7,7 +7,7 @@
 ; Compile with:  build_installer.ps1   (or ISCC.exe installer\notes-taker.iss)
 
 #define MyAppName "NotesTaker"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.3.0"
 #define MyAppPublisher "Lefteris Hytiroglou"
 #define MyAppURL "https://github.com/elevchyt/notes-taker"
 #define MyAppExeName "NotesTaker.exe"

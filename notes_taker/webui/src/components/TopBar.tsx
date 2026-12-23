@@ -19,22 +19,22 @@ export function TopBar({ store }: { store: AppStore }) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-        <MicLogo className="h-9 w-9" />
+      <div className="mx-auto flex h-14 max-w-6xl sm:h-16 items-center gap-3 px-4 sm:px-6">
+        <MicLogo className="h-8 w-8 sm:h-9 sm:w-9" />
         <div className="flex flex-col leading-tight">
           <span className="text-base font-semibold tracking-tight">
             NotesTaker
           </span>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="hidden text-[11px] text-muted-foreground sm:inline">
             Local AI meeting transcriber
           </span>
         </div>
 
         <div className="ml-auto flex items-center gap-3">
           {busy && (
-            <div className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-              <span>
+              <span className="hidden sm:inline">
                 {state.busy ||
                   (activeTask
                     ? activeTask.task.startsWith("model:")

@@ -1,4 +1,5 @@
-// Same-origin REST client for the NotesTaker FastAPI backend.
+// REST client for the NotesTaker backend: FastAPI on the desktop, Kotlin on Android.
+import { isAndroid, nativeRequest } from "./native"
 import type {
   AppConfig,
   AppStateData,
@@ -8,6 +9,7 @@ import type {
   SessionsPage,
   SetupStatus,
   ShareResponse,
+  UpdateState,
 } from "./types"
 
 export class ApiError extends Error {
@@ -21,10 +23,19 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(
-  path: string,
-  options: RequestInit = {},
-): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (isAndroid) {
+    const { status, body } = await nativeRequest(
+      options.method ?? "GET",
+      path,
+      options.body ? JSON.parse(String(options.body)) : undefined,
+    )
+    if (status >= 400) {
+      const error = (body as { error?: string } | null)?.error
+      throw new ApiError(status, error ?? `Error ${status}`, body)
+    }
+    return body as T
+  }
   const res = await fetch(path, {
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
@@ -42,7 +53,9 @@ async function request<T>(
     const errMsg =
       (body && typeof body === "object" && "error" in body
         ? String((body as { error: unknown }).error)
-        : undefined) || res.statusText || `HTTP ${res.status}`
+        : undefined) ||
+      res.statusText ||
+      `HTTP ${res.status}`
     throw new ApiError(res.status, errMsg, body)
   }
   return body as T
@@ -65,9 +78,7 @@ export const api = {
 
   /** One page of sessions (newest first). `limit<=0` returns all. */
   sessions: (offset = 0, limit = 0) =>
-    request<SessionsPage>(
-      `/api/sessions?offset=${offset}&limit=${limit}`,
-    ),
+    request<SessionsPage>(`/api/sessions?offset=${offset}&limit=${limit}`),
   session: (name: string) =>
     request<SessionDetail>(`/api/sessions/${encodeURIComponent(name)}`),
   summarize: (name: string, backend?: string) =>
@@ -76,8 +87,7 @@ export const api = {
       { method: "POST", body: JSON.stringify(backend ? { backend } : {}) },
     ),
   /** URL for the session's combined recording (served with Range support). */
-  audioUrl: (name: string) =>
-    `/api/sessions/${encodeURIComponent(name)}/audio`,
+  audioUrl: (name: string) => `/api/sessions/${encodeURIComponent(name)}/audio`,
   shareSession: (name: string) =>
     request<ShareResponse>(`/api/sessions/${encodeURIComponent(name)}/share`, {
       method: "POST",
@@ -115,4 +125,16 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ url }),
     }),
+
+  // ---- Android only ----
+  deleteSession: (name: string) =>
+    request<{ ok: boolean }>(`/api/sessions/${encodeURIComponent(name)}`, {
+      method: "DELETE",
+    }),
+  /** Whether Android may put the app to sleep while it records. */
+  battery: () => request<{ exempt: boolean }>("/api/battery"),
+  requestBatteryExemption: () =>
+    request<{ ok: boolean }>("/api/battery", { method: "POST" }),
+  update: (step: "check" | "download" | "install") =>
+    request<UpdateState>(`/api/update/${step}`, { method: "POST" }),
 }

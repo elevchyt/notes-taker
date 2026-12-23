@@ -20,10 +20,19 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { useElapsed } from "@/hooks/useElapsed"
 import { progressLabel, useInstaller } from "@/hooks/useInstaller"
 import type { AppStore } from "@/hooks/useAppStore"
 import { api, ApiError } from "@/lib/api"
+import { LANGUAGES } from "@/lib/languages"
+import { isAndroid } from "@/lib/native"
 import { cn, formatBytes, formatElapsed } from "@/lib/utils"
 
 export function RecordTab({
@@ -38,16 +47,41 @@ export function RecordTab({
   const elapsed = useElapsed(state.elapsed, state.running)
   const [pending, setPending] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const bottomRef = useRef<HTMLDivElement>(null)
   const controlRef = useRef<HTMLDivElement>(null)
   const [controlH, setControlH] = useState<number | null>(null)
   const [captureMic, setCaptureMic] = useState(true)
   const [captureSystem, setCaptureSystem] = useState(true)
+  const [language, setLanguage] = useState<string | null>(null)
+  const [batteryExempt, setBatteryExempt] = useState(true)
 
-  // Auto-scroll the transcript as new lines arrive.
+  // Auto-scroll the transcript as new lines arrive (its own panel only: the
+  // page itself must stay put on a phone, where the panel is below the button).
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
+    const viewport = scrollRef.current?.querySelector(
+      "[data-radix-scroll-area-viewport]",
+    )
+    viewport?.scrollTo({ top: viewport.scrollHeight, behavior: "smooth" })
   }, [transcript.length])
+
+  // Android puts apps to sleep to save battery unless the user exempts them;
+  // re-check when they come back from the system dialog.
+  useEffect(() => {
+    if (!isAndroid) return
+    const check = () => {
+      if (document.visibilityState !== "visible") return
+      api
+        .battery()
+        .then((b) => setBatteryExempt(b.exempt))
+        .catch(() => {})
+    }
+    check()
+    window.addEventListener("focus", check)
+    document.addEventListener("visibilitychange", check)
+    return () => {
+      window.removeEventListener("focus", check)
+      document.removeEventListener("visibilitychange", check)
+    }
+  }, [])
 
   // Whether mic/system capture are enabled in Settings (remounts on each visit
   // to this tab, so it stays fresh after the user changes the setting).
@@ -57,6 +91,7 @@ export function RecordTab({
       .then((c) => {
         setCaptureMic(c.audio?.capture_mic ?? true)
         setCaptureSystem(c.audio?.capture_system ?? true)
+        setLanguage(c.language)
       })
       .catch(() => {})
   }, [])
@@ -70,10 +105,16 @@ export function RecordTab({
     return () => ro.disconnect()
   }, [])
 
+  const needsSetup = isAndroid
+    ? "Download the models first"
+    : "Download the engine first"
+
   const onStart = async () => {
     if (!setup.ready) {
-      toast.error("Download the engine first", {
-        description: "Set up whisper.cpp and a model in the Setup tab.",
+      toast.error(needsSetup, {
+        description: isAndroid
+          ? "They are in the Setup tab."
+          : "Set up whisper.cpp and a model in the Setup tab.",
       })
       goToSetup()
       return
@@ -84,7 +125,7 @@ export function RecordTab({
       if (res.ok) toast.success("Recording started")
     } catch (e) {
       if (e instanceof ApiError && e.status === 412) {
-        toast.error("Download the engine first")
+        toast.error(needsSetup)
         goToSetup()
       } else if (e instanceof ApiError && e.status === 409) {
         toast.error("Already recording")
@@ -103,12 +144,25 @@ export function RecordTab({
       if (res.discarded) {
         toast.info("Recording discarded — it was shorter than 6 seconds.")
       } else {
-        toast.success("Recording stopped — summarizing")
+        toast.success(
+          isAndroid
+            ? "Recording saved — finishing the notes"
+            : "Recording stopped — summarizing",
+        )
       }
     } catch (e) {
       toast.error(`Could not stop: ${(e as Error).message}`)
     } finally {
       setPending(false)
+    }
+  }
+
+  const onLanguage = async (value: string) => {
+    setLanguage(value)
+    try {
+      await api.patchConfig({ language: value })
+    } catch (e) {
+      toast.error(`Could not change the language: ${(e as Error).message}`)
     }
   }
 
@@ -121,13 +175,14 @@ export function RecordTab({
     <div className="grid gap-5 lg:grid-cols-[340px_1fr] lg:items-start">
       {/* Control panel */}
       <Card ref={controlRef} className="overflow-hidden">
-        <CardContent className="flex flex-col items-center gap-6 p-8">
+        <CardContent className="flex flex-col items-center gap-4 p-5 sm:gap-6 sm:p-8">
           <div className="relative">
             {running && (
               <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500/20" />
             )}
             <Button
               size="xl"
+              aria-label={running ? "Stop recording" : "Start recording"}
               onClick={running ? onStop : onStart}
               disabled={pending || (!running && !setup.ready)}
               variant={running ? "destructive" : "default"}
@@ -155,13 +210,52 @@ export function RecordTab({
             <div className="mt-1 text-sm text-muted-foreground">
               {running
                 ? "Recording in progress"
-                : setup.ready
-                  ? "Ready to record"
-                  : "Dependencies required"}
+                : isAndroid && state.busy
+                  ? `${state.busy}…`
+                  : setup.ready
+                    ? "Ready to record"
+                    : isAndroid
+                      ? "Models required"
+                      : "Dependencies required"}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          {isAndroid && language && (
+            <Select
+              value={language}
+              onValueChange={(v) => void onLanguage(v)}
+              disabled={running}
+            >
+              <SelectTrigger className="w-48" aria-label="Spoken language">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {LANGUAGES.map((l) => (
+                  <SelectItem key={l.value} value={l.value}>
+                    {l.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
+          {isAndroid && setup.ready && !batteryExempt && (
+            <button
+              type="button"
+              onClick={() => void api.requestBatteryExemption()}
+              className="w-full rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-center text-xs text-amber-300"
+            >
+              Android may stop long recordings while the screen is off. Tap to
+              allow NotesTaker to keep running.
+            </button>
+          )}
+
+          <div
+            className={cn(
+              "flex flex-wrap items-center justify-center gap-2",
+              isAndroid && "hidden",
+            )}
+          >
             <SourceChip
               icon={<Mic className="h-3 w-3" />}
               label="Microphone"
@@ -215,8 +309,9 @@ export function RecordTab({
           ) : !setup.ready ? (
             <div className="w-full space-y-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
               <p className="text-center text-xs text-amber-300">
-                Recording is disabled until the engine and models are
-                downloaded.
+                {isAndroid
+                  ? "Download the speech and language models to start. They take 1.5 to 3 GB, so use Wi-Fi."
+                  : "Recording is disabled until the engine and models are downloaded."}
               </p>
               <Button
                 className="w-full gap-2"
@@ -224,7 +319,7 @@ export function RecordTab({
                 disabled={installBusy}
               >
                 <Download className="h-4 w-4" />
-                Download Dependencies
+                {isAndroid ? "Download models" : "Download Dependencies"}
               </Button>
               <button
                 type="button"
@@ -240,8 +335,12 @@ export function RecordTab({
 
       {/* Live transcript — kept just a bit taller than the control panel. */}
       <Card
-        className="flex flex-col"
-        style={{ height: controlH != null ? controlH + 28 : 460 }}
+        className="flex h-[45dvh] min-h-60 flex-col lg:h-[var(--control-h)]"
+        style={
+          {
+            "--control-h": `${controlH != null ? controlH + 28 : 460}px`,
+          } as React.CSSProperties
+        }
       >
         <div className="flex items-center justify-between border-b border-border/70 px-5 py-3">
           <div className="flex items-center gap-2 text-sm font-medium">
@@ -261,9 +360,9 @@ export function RecordTab({
           )}
         </div>
         <ScrollArea ref={scrollRef} className="min-h-0 flex-1">
-          <div className="space-y-2 p-5">
+          <div className="space-y-2 p-3 sm:p-5">
             {transcript.length === 0 ? (
-              <div className="flex h-72 flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+              <div className="flex h-40 flex-col lg:h-72 items-center justify-center gap-2 text-center text-sm text-muted-foreground">
                 <Mic className="h-8 w-8 opacity-30" />
                 <p>
                   {running
@@ -284,7 +383,6 @@ export function RecordTab({
                 </div>
               ))
             )}
-            <div ref={bottomRef} />
           </div>
         </ScrollArea>
       </Card>
@@ -324,7 +422,9 @@ function SourceChip({
     return (
       <Tooltip>
         <TooltipTrigger asChild>{chip}</TooltipTrigger>
-        <TooltipContent className="max-w-[220px]">{disabledHint}</TooltipContent>
+        <TooltipContent className="max-w-[220px]">
+          {disabledHint}
+        </TooltipContent>
       </Tooltip>
     )
   }

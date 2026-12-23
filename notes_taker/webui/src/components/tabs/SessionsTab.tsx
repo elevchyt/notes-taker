@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
   AlertTriangle,
+  ArrowLeft,
   CheckCircle2,
   Clock,
   FileText,
@@ -10,6 +11,7 @@ import {
   Share2,
   Sparkles,
   Timer,
+  Trash2,
   Volume2,
 } from "lucide-react"
 import ReactMarkdown from "react-markdown"
@@ -30,6 +32,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { AppStore } from "@/hooks/useAppStore"
 import { api } from "@/lib/api"
+import { isAndroid, onBack } from "@/lib/native"
 import { cn } from "@/lib/utils"
 import type { SessionDetail, SessionListItem } from "@/lib/types"
 
@@ -50,6 +53,9 @@ export function SessionsTab({
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
+  // On a narrow screen the list and the session take turns; this is the session's.
+  const [opened, setOpened] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [detail, setDetail] = useState<SessionDetail | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [backend, setBackend] = useState("local")
@@ -132,6 +138,7 @@ export function SessionsTab({
   useEffect(() => {
     if (openSessionRequest) {
       setSelected(openSessionRequest)
+      setOpened(true)
       clearOpenSessionRequest()
     }
   }, [openSessionRequest, clearOpenSessionRequest])
@@ -153,8 +160,48 @@ export function SessionsTab({
     else setDetail(null)
   }, [selected, loadDetail, sessionsVersion])
 
+  // Android's back button returns to the list.
+  useEffect(() => {
+    if (opened) return onBack(() => setOpened(false))
+  }, [opened])
+
+  // Deleting takes a second tap within a few seconds.
+  useEffect(() => setConfirmDelete(false), [selected])
+  useEffect(() => {
+    if (!confirmDelete) return
+    const id = setTimeout(() => setConfirmDelete(false), 4000)
+    return () => clearTimeout(id)
+  }, [confirmDelete])
+
+  const onDelete = async () => {
+    if (!selected) return
+    if (!confirmDelete) {
+      setConfirmDelete(true)
+      return
+    }
+    try {
+      await api.deleteSession(selected)
+      setSelected(null)
+      setOpened(false)
+    } catch (e) {
+      toast.error(`Could not delete: ${(e as Error).message}`)
+    }
+  }
+
   const onSummarize = async () => {
     if (!selected) return
+    if (isAndroid) {
+      // Runs in the background; an event opens the session when it is done.
+      try {
+        await api.summarize(selected)
+        toast.info("Writing the notes — this can take a few minutes", {
+          description: "You can leave the app or turn the screen off.",
+        })
+      } catch (e) {
+        toast.error((e as Error).message)
+      }
+      return
+    }
     setSummarizing(true)
     try {
       const res = await api.summarize(selected, backend)
@@ -173,6 +220,14 @@ export function SessionsTab({
 
   const onShare = async () => {
     if (!selected) return
+    if (isAndroid) {
+      try {
+        await api.shareSession(selected)
+      } catch (e) {
+        toast.error((e as Error).message)
+      }
+      return
+    }
     if (!detail?.summary) {
       toast.error("Nothing to share yet", {
         description: "Summarize the session first, then share the notes.",
@@ -204,7 +259,10 @@ export function SessionsTab({
           copied ? "Shared — link copied to clipboard" : "Shared to Pastebin",
           {
             description: url,
-            action: { label: "Open", onClick: () => window.open(url, "_blank") },
+            action: {
+              label: "Open",
+              onClick: () => window.open(url, "_blank"),
+            },
           },
         )
       } else {
@@ -226,10 +284,21 @@ export function SessionsTab({
     }
   }
 
+  const busySummarizing =
+    summarizing || (isAndroid && !!store.state.busy?.startsWith("Summarizing"))
+  // Android shares through the system sheet, which needs no Pastebin key.
+  const needsShareKey = !isAndroid && hasShareKey === false
+  const shareable = !!detail?.summary || (isAndroid && !!detail?.transcript)
+
   return (
     <div className="grid gap-5 lg:grid-cols-[300px_1fr]">
       {/* Session list */}
-      <Card className="flex h-[640px] flex-col">
+      <Card
+        className={cn(
+          "flex h-[calc(100dvh-9.5rem)] min-h-80 flex-col lg:h-[640px]",
+          opened && "hidden lg:flex",
+        )}
+      >
         <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
           <span className="text-sm font-medium">
             Sessions
@@ -260,7 +329,10 @@ export function SessionsTab({
               sessions.map((s) => (
                 <button
                   key={s.name}
-                  onClick={() => setSelected(s.name)}
+                  onClick={() => {
+                    setSelected(s.name)
+                    setOpened(true)
+                  }}
                   className={cn(
                     "w-full rounded-lg px-3 py-2.5 text-left transition-colors",
                     selected === s.name
@@ -306,7 +378,12 @@ export function SessionsTab({
       </Card>
 
       {/* Detail */}
-      <Card className="flex h-[640px] flex-col">
+      <Card
+        className={cn(
+          "h-[calc(100dvh-9.5rem)] min-h-80 flex-col lg:flex lg:h-[640px]",
+          opened ? "flex" : "hidden",
+        )}
+      >
         {!selected ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted-foreground">
             <FileText className="h-8 w-8 opacity-30" />
@@ -314,8 +391,17 @@ export function SessionsTab({
           </div>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2 border-b border-border/70 px-5 py-3">
-              <div className="mr-auto min-w-0">
+            <div className="flex flex-wrap items-center gap-2 border-b border-border/70 px-3 py-3 sm:px-5">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 lg:hidden"
+                aria-label="Back to sessions"
+                onClick={() => setOpened(false)}
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+              <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-1/2 lg:mr-auto lg:basis-auto">
                 <h2 className="truncate text-base font-semibold">
                   {detail?.name ?? selected}
                 </h2>
@@ -326,26 +412,28 @@ export function SessionsTab({
                 )}
               </div>
 
-              <Select value={backend} onValueChange={setBackend}>
-                <SelectTrigger className="h-8 w-[130px] text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {BACKENDS.map((b) => (
-                    <SelectItem key={b} value={b}>
-                      {b}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {!isAndroid && (
+                <Select value={backend} onValueChange={setBackend}>
+                  <SelectTrigger className="h-8 w-[130px] text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BACKENDS.map((b) => (
+                      <SelectItem key={b} value={b}>
+                        {b}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
 
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={onSummarize}
-                disabled={summarizing}
+                disabled={busySummarizing}
               >
-                {summarizing ? (
+                {busySummarizing ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <Sparkles className="h-3.5 w-3.5" />
@@ -354,26 +442,28 @@ export function SessionsTab({
               </Button>
 
               <Button
-                variant={hasShareKey === false ? "outline" : "secondary"}
+                variant={needsShareKey ? "outline" : "secondary"}
                 size="sm"
                 onClick={onShare}
-                disabled={sharing || !detail?.summary}
+                disabled={sharing || !shareable}
                 title={
-                  !detail?.summary
+                  !shareable
                     ? "Summarize the session first"
-                    : hasShareKey === false
+                    : needsShareKey
                       ? "Add a Pastebin API key in Settings → Sharing to share"
-                      : "Share these notes to Pastebin"
+                      : isAndroid
+                        ? "Share these notes"
+                        : "Share these notes to Pastebin"
                 }
                 className={cn(
-                  hasShareKey === false &&
+                  needsShareKey &&
                     detail?.summary &&
                     "border-amber-500/40 text-amber-300 hover:text-amber-200",
                 )}
               >
                 {sharing ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : hasShareKey === false ? (
+                ) : needsShareKey ? (
                   <AlertTriangle className="h-3.5 w-3.5" />
                 ) : (
                   <Share2 className="h-3.5 w-3.5" />
@@ -381,10 +471,22 @@ export function SessionsTab({
                 Share
               </Button>
 
-              <Button variant="outline" size="sm" onClick={onOpenFolder}>
-                <FolderOpen className="h-3.5 w-3.5" />
-                Open folder
-              </Button>
+              {isAndroid ? (
+                <Button
+                  variant={confirmDelete ? "destructive" : "outline"}
+                  size="sm"
+                  aria-label="Delete this session"
+                  onClick={() => void onDelete()}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {confirmDelete && "Delete?"}
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" onClick={onOpenFolder}>
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  Open folder
+                </Button>
+              )}
             </div>
 
             {loadingDetail ? (
@@ -394,9 +496,9 @@ export function SessionsTab({
             ) : (
               <>
                 {detail?.has_audio && (
-                  <div className="px-4 pt-4">
-                    <div className="rounded-lg border border-border/60 bg-background/30 p-3">
-                      <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                  <div className="px-3 pt-3 sm:px-4 sm:pt-4">
+                    <div className="sm:rounded-lg sm:border sm:border-border/60 sm:bg-background/30 sm:p-3">
+                      <div className="mb-2 hidden sm:flex items-center gap-2 text-xs font-medium text-muted-foreground">
                         <Volume2 className="h-3.5 w-3.5" /> Recording
                       </div>
                       <audio
@@ -410,59 +512,59 @@ export function SessionsTab({
                 )}
                 <Tabs
                   defaultValue="notes"
-                  className="flex min-h-0 flex-1 flex-col p-4"
+                  className="flex min-h-0 flex-1 flex-col p-3 sm:p-4"
                 >
-                <TabsList className="self-start">
-                  <TabsTrigger value="notes">
-                    <Sparkles className="h-3.5 w-3.5" /> Summary
-                  </TabsTrigger>
-                  <TabsTrigger value="transcript">
-                    <FileText className="h-3.5 w-3.5" /> Transcript
-                  </TabsTrigger>
-                </TabsList>
+                  <TabsList className="self-start">
+                    <TabsTrigger value="notes">
+                      <Sparkles className="h-3.5 w-3.5" /> Summary
+                    </TabsTrigger>
+                    <TabsTrigger value="transcript">
+                      <FileText className="h-3.5 w-3.5" /> Transcript
+                    </TabsTrigger>
+                  </TabsList>
 
-                <TabsContent
-                  value="notes"
-                  className="mt-3 flex-1 overflow-hidden"
-                >
-                  <ScrollArea className="h-full rounded-lg border border-border/60 bg-background/30 p-5">
-                    {detail?.summary ? (
-                      <div className="prose-notes">
-                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                          {detail.summary}
-                        </ReactMarkdown>
-                      </div>
-                    ) : (
-                      <div className="flex h-full flex-col items-center justify-center gap-2 py-16 text-center text-sm text-muted-foreground">
-                        <Sparkles className="h-7 w-7 opacity-30" />
-                        <p>
-                          No notes yet. Click{" "}
-                          <span className="font-medium text-foreground">
-                            Summarize
-                          </span>{" "}
-                          to generate them.
+                  <TabsContent
+                    value="notes"
+                    className="mt-3 flex-1 overflow-hidden"
+                  >
+                    <ScrollArea className="h-full rounded-lg border border-border/60 bg-background/30 p-3 sm:p-5">
+                      {detail?.summary ? (
+                        <div className="prose-notes">
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                            {detail.summary}
+                          </ReactMarkdown>
+                        </div>
+                      ) : (
+                        <div className="flex h-full flex-col items-center justify-center gap-2 py-16 text-center text-sm text-muted-foreground">
+                          <Sparkles className="h-7 w-7 opacity-30" />
+                          <p>
+                            No notes yet. Click{" "}
+                            <span className="font-medium text-foreground">
+                              Summarize
+                            </span>{" "}
+                            to generate them.
+                          </p>
+                        </div>
+                      )}
+                    </ScrollArea>
+                  </TabsContent>
+
+                  <TabsContent
+                    value="transcript"
+                    className="mt-3 flex-1 overflow-hidden"
+                  >
+                    <ScrollArea className="h-full rounded-lg border border-border/60 bg-background/30 p-3 sm:p-5">
+                      {detail?.transcript ? (
+                        <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-foreground/90">
+                          {detail.transcript}
+                        </pre>
+                      ) : (
+                        <p className="py-16 text-center text-sm text-muted-foreground">
+                          No transcript text.
                         </p>
-                      </div>
-                    )}
-                  </ScrollArea>
-                </TabsContent>
-
-                <TabsContent
-                  value="transcript"
-                  className="mt-3 flex-1 overflow-hidden"
-                >
-                  <ScrollArea className="h-full rounded-lg border border-border/60 bg-background/30 p-5">
-                    {detail?.transcript ? (
-                      <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-foreground/90">
-                        {detail.transcript}
-                      </pre>
-                    ) : (
-                      <p className="py-16 text-center text-sm text-muted-foreground">
-                        No transcript text.
-                      </p>
-                    )}
-                  </ScrollArea>
-                </TabsContent>
+                      )}
+                    </ScrollArea>
+                  </TabsContent>
                 </Tabs>
               </>
             )}

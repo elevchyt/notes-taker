@@ -10,7 +10,12 @@ import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { UpdateBanner } from "@/components/UpdateBanner"
 import { useAppStore } from "@/hooks/useAppStore"
+import { cn } from "@/lib/utils"
+
+const NAV_ITEM =
+  "h-full flex-col gap-1 text-[11px] sm:h-auto sm:flex-row sm:gap-2 sm:text-sm"
 
 type TabKey = "record" | "sessions" | "settings" | "setup"
 
@@ -29,29 +34,31 @@ export default function App() {
     <TooltipProvider delayDuration={200}>
       <div className="flex min-h-screen flex-col">
         <TopBar store={store} />
+        <UpdateBanner update={store.update} />
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-3 pb-20 pt-3 sm:px-6 sm:py-6">
           <Tabs
             value={tab}
             onValueChange={(v) => setTab(v as TabKey)}
             className="w-full"
           >
-            <TabsList className="mb-2">
-              <TabsTrigger value="record">
+            {/* A bottom bar within thumb's reach on phones, tabs on top elsewhere. */}
+            <TabsList className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-4 rounded-none border-t border-border bg-card p-1 sm:static sm:mb-2 sm:inline-flex sm:h-10 sm:rounded-lg sm:border-0 sm:bg-secondary/60">
+              <TabsTrigger value="record" className={NAV_ITEM}>
                 <Mic className="h-4 w-4" /> Record
               </TabsTrigger>
-              <TabsTrigger value="sessions">
+              <TabsTrigger value="sessions" className={NAV_ITEM}>
                 <ListChecks className="h-4 w-4" /> Sessions
               </TabsTrigger>
-              <TabsTrigger value="settings">
+              <TabsTrigger value="settings" className={NAV_ITEM}>
                 <Settings className="h-4 w-4" /> Settings
               </TabsTrigger>
-              <TabsTrigger value="setup" className="relative">
+              <TabsTrigger value="setup" className={cn("relative", NAV_ITEM)}>
                 <Download className="h-4 w-4" /> Setup
                 {needsSetup && (
                   <Badge
                     variant="destructive"
-                    className="ml-1 h-4 px-1.5 py-0 text-[10px]"
+                    className="absolute right-3 top-1 h-4 px-1.5 py-0 text-[10px] sm:static sm:ml-1"
                   >
                     !
                   </Badge>
@@ -63,7 +70,10 @@ export default function App() {
               <RecordTab store={store} goToSetup={() => setTab("setup")} />
             </TabsContent>
             <TabsContent value="sessions">
-              <SessionsTab store={store} goToSettings={() => setTab("settings")} />
+              <SessionsTab
+                store={store}
+                goToSettings={() => setTab("settings")}
+              />
             </TabsContent>
             <TabsContent value="settings">
               <SettingsTab store={store} />
@@ -75,7 +85,7 @@ export default function App() {
         </main>
       </div>
 
-      <Toaster richColors closeButton />
+      <Toaster richColors closeButton mobileOffset={{ bottom: 76 }} />
     </TooltipProvider>
   )
 }
