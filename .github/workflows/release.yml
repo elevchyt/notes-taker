@@ -83,6 +83,17 @@ jobs:
       # build_exe.ps1 uses this environment if it is there, which pins the Python version.
       - run: python -m venv .build-venv
       - run: ./build_installer.ps1
+      - name: It installs and starts
+        run: |
+          Start-Process installer/Output/NotesTakerSetup.exe '/VERYSILENT /SUPPRESSMSGBOXES /DIR=C:\nt' -Wait
+          Start-Process C:\nt\NotesTaker.exe 'serve --port 3291'
+          $health = $null
+          foreach ($i in 1..30) {
+            try { $health = Invoke-RestMethod http://127.0.0.1:3291/api/health; break } catch { Start-Sleep 2 }
+          }
+          $health
+          if (-not $health.ok) { throw 'The installed app did not start' }
+          if ((Invoke-WebRequest http://127.0.0.1:3291/).Content -notmatch 'assets/index-') { throw 'The page is missing' }
       - uses: actions/upload-artifact@v7
         with:
           name: windows
