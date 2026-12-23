@@ -214,22 +214,35 @@ object Backend {
 
     /** Transcribes the session's next chunk, if there is one yet. */
     private fun transcribeNext(session: Session): Boolean {
-        val done = session.meta().optInt("transcribed")
+        val meta = session.meta()
+        val done = meta.optInt("transcribed")
         val chunk = session.chunks().getOrNull(done) ?: return false
-        // Counted before the attempt: a chunk that cannot be read must not be tried for ever.
-        session.update { put("transcribed", done + 1) }
+        // If the app is killed meanwhile, the chunk is tried once more; after that it is skipped,
+        // in case it was the chunk that brought the app down.
+        val attempt = if (meta.optInt("trying", -1) == done) meta.optInt("attempt") + 1 else 1
+        try {
+            if (attempt <= 2) {
+                session.update { put("trying", done).put("attempt", attempt) }
+                transcribe(session, chunk)
+            }
+        } finally {
+            session.update { put("transcribed", done + 1) }
+        }
+        return true
+    }
+
+    private fun transcribe(session: Session, chunk: File) {
         val pcm = Wav.read(chunk)
-        if (isSilent(pcm)) return true
+        if (isSilent(pcm)) return
         val language = session.meta().optJSONObject("config")?.optString("language") ?: config.language
         val samples = FloatArray(pcm.size) { pcm[it] / 32768f }
         val raw = Native.whisperTranscribe(whisper(), samples, language.toByteArray(), threads(), false)
         val text = Prompts.cleanTranscription(String(raw))
-        if (text.isEmpty()) return true
+        if (text.isEmpty()) return
         val time = Session.clock(java.util.Date(chunk.lastModified()))
         session.appendTranscript(time, text)
         session.update { put("chunks", optInt("chunks") + 1) }
         if (recording?.name == session.name) emit("transcript") { put("text", text).put("ts", time) }
-        return true
     }
 
     private fun isSilent(pcm: ShortArray): Boolean {
@@ -359,14 +372,17 @@ object Backend {
         whisper = 0L
     }
 
-    /** The fast cores: using the slow ones too makes every step wait for them. */
+    /**
+     * The fast cores, up to 4. The threads wait for each other at every step, so one of them on a
+     * slow core, or on a core the screen or the microphone needs, holds up all the rest.
+     */
     private fun threads(): Int {
         val cores = Runtime.getRuntime().availableProcessors()
         val speeds = (0 until cores).mapNotNull {
             runCatching { File("/sys/devices/system/cpu/cpu$it/cpufreq/cpuinfo_max_freq").readText().trim().toLong() }.getOrNull()
         }
         val fast = if (speeds.size == cores) speeds.count { it > speeds.min() }.takeIf { it > 0 } ?: cores else cores / 2
-        return max(2, minOf(fast, 6))
+        return minOf(fast, cores - 2).coerceIn(2, 4)
     }
 
     // ---- recovery -------------------------------------------------------------------------------

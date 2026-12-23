@@ -28,6 +28,9 @@ export default function App() {
     if (store.openSessionRequest) setTab("sessions")
   }, [store.openSessionRequest])
 
+  // Each tab starts at its top, not where the last one was scrolled to.
+  useEffect(() => window.scrollTo(0, 0), [tab])
+
   const needsSetup = !store.setup.ready
 
   return (
